@@ -51,82 +51,119 @@ impl Part {
     }
 
     fn preview(&self) -> io::Result<Vec<u8>> {
-        const SS: usize = 2;
-        const W: usize = 840 * SS;
-        const H: usize = 560 * SS;
-        let eye = unit([0.76, -1.15, 1.06]);
-        let light = unit([-0.65, -0.38, 1.2]);
-        let screen = projection(&self.points, eye, W, H);
-        let shadow = projection(&self.points, light, W, H);
-        let mut depth = vec![f64::NEG_INFINITY; W * H];
-        let mut light_depth = depth.clone();
-        let mut pixels = vec![[242u8, 244, 241]; W * H];
-        for f in &self.faces {
-            raster(f.map(|i| shadow[i]), W, H, |x, y, z, _| {
-                let d = &mut light_depth[x + W * y];
-                *d = d.max(z)
-            });
-        }
-        for f in &self.faces {
-            let [a, b, c] = f.map(|i| self.points[i]);
-            let normal = unit(cross(sub(b, a), sub(c, a)));
-            if dot(normal, eye) <= 0. {
-                continue;
-            }
-            let rim = dot(normal, unit([0.2, 1., 0.8])).max(0.);
-            let diffuse = dot(normal, light).max(0.);
-            let gloss = dot(
-                normal,
-                unit([light[0] + eye[0], light[1] + eye[1], light[2] + eye[2]]),
-            )
-            .max(0.)
-            .powi(18);
-            let light_coords = f.map(|i| shadow[i]);
-            raster(f.map(|i| screen[i]), W, H, |x, y, z, weights| {
-                let index = y * W + x;
-                if depth[index] >= z {
-                    return;
-                }
-                depth[index] = z;
-                let [u, v, t]: Vec3 = std::array::from_fn(|k| {
-                    weights[0] * light_coords[0][k]
-                        + weights[1] * light_coords[1][k]
-                        + weights[2] * light_coords[2][k]
-                });
-                let occluded = light_depth[v as usize * W + u as usize] > t + 2.8;
-                let shade = if occluded { 0.27 } else { 1.0 };
-                let strength = 0.35 + rim * 0.16 + 0.57 * diffuse * shade;
-                let metal = gloss * shade * 55. + 12. * (y as f64 / H as f64);
-                pixels[index] = [89., 154., 189.].map(|v| (v * strength + metal) as u8);
-            });
-        }
-        let mut rgb = Vec::with_capacity(W * H * 3 / 4);
-        for y in (0..H).step_by(SS) {
-            for x in (0..W).step_by(SS) {
-                let i = y * W + x;
-                for k in 0..3 {
-                    let total: u16 = [i, i + 1, i + W, i + W + 1]
-                        .iter()
-                        .map(|&j| pixels[j][k] as u16)
-                        .sum();
-                    rgb.push((total / 4) as u8);
-                }
-            }
-        }
-        let mut png_data = vec![];
-        {
-            let mut encoder = png::Encoder::new(&mut png_data, (W / SS) as u32, (H / SS) as u32);
-            encoder.set_color(png::ColorType::Rgb);
-            encoder.set_depth(png::BitDepth::Eight);
-            let mut writer = encoder.write_header().map_err(io::Error::other)?;
-            writer.write_image_data(&rgb).map_err(io::Error::other)?;
-        }
-        Ok(png_data)
+        render(&self.points, &self.faces, None, [0.76, -1.15, 1.06])
     }
 }
 
+#[derive(serde::Deserialize)]
+pub struct RenderInput {
+    points: Vec<Vec3>,
+    faces: Vec<[usize; 3]>,
+    colors: Vec<Vec3>,
+    eye: Vec3,
+}
+
+impl RenderInput {
+    pub fn png(&self) -> io::Result<Vec<u8>> {
+        if self.points.len() < 3
+            || self.faces.is_empty()
+            || self.faces.len() != self.colors.len()
+            || self.faces.iter().flatten().any(|&v| v >= self.points.len())
+            || dot(self.eye, self.eye) < 1e-14
+        {
+            return Err(io::Error::other("bad mesh or camera"));
+        }
+        render(&self.points, &self.faces, Some(&self.colors), self.eye)
+    }
+}
+
+fn render(
+    points: &[Vec3],
+    faces: &[[usize; 3]],
+    colors: Option<&[Vec3]>,
+    eye: Vec3,
+) -> io::Result<Vec<u8>> {
+    const SS: usize = 2;
+    const W: usize = 840 * SS;
+    const H: usize = 560 * SS;
+    let eye = unit(eye);
+    let light = unit([-0.65, -0.38, 1.2]);
+    let screen = projection(points, eye, W, H);
+    let shadow = projection(points, light, W, H);
+    let mut depth = vec![f64::NEG_INFINITY; W * H];
+    let mut light_depth = depth.clone();
+    let mut pixels = vec![[242u8, 244, 241]; W * H];
+    for f in faces {
+        raster(f.map(|i| shadow[i]), W, H, |x, y, z, _| {
+            let d = &mut light_depth[x + W * y];
+            *d = d.max(z)
+        });
+    }
+    for (i, f) in faces.iter().enumerate() {
+        let [a, b, c] = f.map(|i| points[i]);
+        let normal = unit(cross(sub(b, a), sub(c, a)));
+        if dot(normal, eye) <= 0. {
+            continue;
+        }
+        let rim = dot(normal, unit([0.2, 1., 0.8])).max(0.);
+        let diffuse = dot(normal, light).max(0.);
+        let gloss = dot(
+            normal,
+            unit([light[0] + eye[0], light[1] + eye[1], light[2] + eye[2]]),
+        )
+        .max(0.)
+        .powi(18);
+        let light_coords = f.map(|i| shadow[i]);
+        raster(f.map(|i| screen[i]), W, H, |x, y, z, weights| {
+            let index = y * W + x;
+            if depth[index] >= z {
+                return;
+            }
+            depth[index] = z;
+            let [u, v, t]: Vec3 = std::array::from_fn(|k| {
+                weights[0] * light_coords[0][k]
+                    + weights[1] * light_coords[1][k]
+                    + weights[2] * light_coords[2][k]
+            });
+            let occluded = light_depth[v as usize * W + u as usize] > t + 2.8;
+            let shade = if occluded { 0.27 } else { 1.0 };
+            let strength = 0.35 + rim * 0.16 + 0.57 * diffuse * shade;
+            let metal = gloss * shade * 55. + 12. * (y as f64 / H as f64);
+            pixels[index] = colors
+                .map_or([89., 154., 189.], |all| all[i])
+                .map(|v| (v * strength + metal) as u8);
+        });
+    }
+    let mut rgb = Vec::with_capacity(W * H * 3 / 4);
+    for y in (0..H).step_by(SS) {
+        for x in (0..W).step_by(SS) {
+            let i = y * W + x;
+            for k in 0..3 {
+                let total: u16 = [i, i + 1, i + W, i + W + 1]
+                    .iter()
+                    .map(|&j| pixels[j][k] as u16)
+                    .sum();
+                rgb.push((total / 4) as u8);
+            }
+        }
+    }
+    let mut png_data = vec![];
+    {
+        let mut encoder = png::Encoder::new(&mut png_data, (W / SS) as u32, (H / SS) as u32);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().map_err(io::Error::other)?;
+        writer.write_image_data(&rgb).map_err(io::Error::other)?;
+    }
+    Ok(png_data)
+}
+
 fn projection(points: &[Vec3], eye: Vec3, w: usize, h: usize) -> Vec<Vec3> {
-    let right = unit(cross([0., 0., 1.], eye));
+    let right = if eye[2].abs() > 0.99999 {
+        [1., 0., 0.]
+    } else {
+        unit(cross([0., 0., 1.], eye))
+    };
     let down = cross(right, eye);
     let mut screen: Vec<_> = points
         .iter()

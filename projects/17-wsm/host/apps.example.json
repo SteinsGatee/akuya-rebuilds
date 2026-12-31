@@ -1,0 +1,4 @@
+[
+  {"id":"calculator","name":"计算器","bundle":"com.apple.calculator","launch":true,"control":false},
+  {"id":"textedit","name":"文本编辑","bundle":"com.apple.TextEdit","launch":true,"control":false}
+]

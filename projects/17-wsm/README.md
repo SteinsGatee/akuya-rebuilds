@@ -1,4 +1,55 @@
-# 17 · Window Seat
+# 17 · Window Seat，让 Mac 应用拥有独立的 Windows 窗口
+
+[原版 WSM](https://github.com/mxhm11cr/WSM/tree/869e370b91bfc2ffb1f3ead8d0b87a8e47b6b0c8) 在后台启动 macOS，服务端运行应用，Windows 负责合成窗口和回传输入。这里有两条使用路径。连接自己有权使用的 Mac，可以打开单个真实应用窗口。手边只有一台 PC，也可以直接运行下文的小型 ARM64 程序。
+
+## 先看单窗口效果
+
+Windows 需要含 Tk 的 Python 3.12 和 OpenSSH 客户端。从本目录运行以下命令。
+
+```powershell
+python -m pip install -r requirements.txt
+python desktop.py --sample --app counter
+```
+
+点击右下方的 +1、滚动鼠标或按回车。窗口里的计数会变。去掉 `--app counter` 可先看应用库。示例只显示程序自己创建的内容。在 Windows 和 Linux 上使用独立的 [Python 计数器](examples/counter.py)，在 Mac 上先运行 `sh host/build.sh`，就能连接离屏 AppKit 控件。
+
+## 连接自己的 Mac
+
+1. 在 macOS 14 以上的 Mac 上安装命令行开发工具并保持图形会话登录。使用授权的 SSH 账户，先在 Windows 的 OpenSSH 配置中准备别名（例如 `desk-mac`）、密钥和已核对的主机指纹。连接使用严格的主机密钥校验，不会弹出密码框。
+2. 在 Mac 的项目目录编译服务。只在首次设置时复制示例清单，已有清单可以直接编辑。服务按 SSH 会话启动，退出后不常驻、不监听额外端口。
+
+```sh
+sh host/build.sh
+mkdir -p "$HOME/.local/bin" "$HOME/.config/window-seat"
+cp build/seat-host "$HOME/.local/bin/seat-host"
+cp -n host/apps.example.json "$HOME/.config/window-seat/apps.json"
+```
+
+3. 先用 `python desktop.py --host desk-mac --sample --app counter` 测试网络和原生 AppKit 传输，这一步不读取桌面。
+4. 查看 [共享清单](host/apps.example.json)。`bundle` 指定允许的 Mac 应用，`launch` 表示没有已打开的窗口时是否允许启动，`control` 表示是否开放输入。示例列出计算器和文本编辑，默认只看。在 Mac 的隐私设置中按需授权相应的服务进行屏幕录制。要接收输入，还需显式设置 `control` 为 `true`、允许辅助功能，并在客户端勾选“允许输入”。
+5. 在 Windows 执行以下任一命令。
+
+```powershell
+python desktop.py --host desk-mac
+python desktop.py --host desk-mac --app calculator
+```
+
+每个应用独立打开，多个窗口时先选其中一个。画面缩放时保留宽高比，最小化时暂停请求。按 F11 或 Alt+回车切换全屏，Esc 退出全屏。按 Ctrl+V 贴入本地文字，按 Ctrl+C 请求复制目标控件选中的文字。这两项都需要已授权的控制连接。应用库可以在自己选定的目录保存 Windows 快捷方式。关闭查看器只断开传输，Mac 上的应用继续运行。
+
+[Swift 服务](host/SeatHost.swift) 通过 ScreenCaptureKit 只捕获选定的窗口，窗口关闭后连接结束。输入前会检查进程、前台焦点和窗口位置。焦点改变时会暂停输入，可在 Mac 上切回原窗口后再启用控制。文件、按键和剪贴板不会在后台自动同步。普通消息使用一行 JSON，画面紧随其后，以 `bytes` 指定长度。相同画面可返回零字节。每次最多一个请求在途。
+
+## 核对连接和界面
+
+```sh
+sh test.sh
+# macOS 上额外测试真实的 OpenSSH 往返，仅连接临时本地服务
+python3 -m pip install asyncssh
+python3 test_ssh.py
+```
+
+SSH 测试只接受启动示例的固定命令，主机密钥、客户密钥和配置均在临时目录。Mac 的图形测试在含 Tk 的 Python 环境下可用 `SEAT_GUI_TEST=1 python3 -m unittest -v test_bridge`，Windows 默认就会执行。
+
+## 本地 Mach-O 运行时
 
 在 Windows 上执行小型 ARM64 Mac 程序。加载器会打开 Mach-O 可执行文件或 `.app` 包，解析入口和动态链接信息，把 ARM64 指令交给 Unicorn 执行。程序调用受支持的系统函数时，运行时把它转成宿主的输入、输出或对话框。
 
@@ -40,6 +91,17 @@ sh test.sh
 | [运行时](wsm.py) | 命令行参数、标准输入输出、退出、进程号、临时堆、内存与字符串处理、整数和字符串 printf、单调时钟 |
 | [窗口](window.py) | 每个进程一个独立窗口，显示输出，修改启动参数，重新运行，显示单按钮消息 |
 
-运行限制为 200 万条客户指令、8 MiB 临时堆、每路 1 MiB 输出。进程结束时统一回收临时堆。使用受信任的小程序，遇到未支持的导入会给出函数名。当前不支持 AppKit、SwiftUI、Objective-C 消息分发、Intel 或 arm64e 代码，也没有完整的 macOS 桌面。与 [WSM](https://github.com/mxhm11cr/WSM) 相比，这里采用本地指令仿真和有限的 API 映射，适合编译后的小型工具和独立提示窗口。
+运行限制为 200 万条客户指令、8 MiB 临时堆、每路 1 MiB 输出。进程结束时统一回收临时堆。使用受信任的小程序，遇到未支持的导入会给出函数名。当前不支持 AppKit、SwiftUI、Objective-C 消息分发、Intel 或 arm64e 代码，也没有完整的 macOS 桌面。本地模式适合编译后的小型工具和独立提示窗口。
 
 格式参考 [Mach-O 加载命令](https://github.com/apple-oss-distributions/cctools/blob/main/include/mach-o/loader.h)、[dyld 链式重定位](https://github.com/apple-oss-distributions/dyld/blob/main/include/mach-o/fixup-chains.h) 与 [Unicorn 文档](https://www.unicorn-engine.org/docs/tutorial.html)。
+
+## 原版功能对照
+
+| 原版能力 | 本次实现 | 实际检查 | 仍有差距 |
+| --- | --- | --- | --- |
+| 后台 macOS 与应用服务 | 接入自有 Mac，按白名单列出和启动真实应用 | Swift 服务编译成功，通过本机的 OpenSSH 和临时密钥连接离屏 AppKit | 未自带 macOS 虚拟机安装器、恢复流程或 GPU 虚拟化 |
+| 独立窗口 | 应用库、多窗口选择、窗口缩放、全屏、最小化暂停、静帧省流 | 原生离屏计数器、Tk 客户端、缩放后的坐标转换 | 未捕获个人桌面，跨物理设备的真实窗口帧率与兼容性待测 |
+| 桌面集成 | 点击、拖动、滚轮、Unicode、常见快捷键、双向按需文字、Windows 快捷方式 | 示例帧经过 OpenSSH 往返，中文和点击均正确传回 | 不提供整桌面模式、文件拖放、驱动器映射或完整系统菜单 |
+| Windows 独立运行 | 保留 ARM64 指令仿真、动态导入，新增可扩展系统函数分派 | Apple Clang 的命令行、消息框程序和第 16 项的三个客户程序 | 没有完整 AppKit、图形栈或 Intel 指令翻译，复杂 App 需连接 Mac |
+
+接口参考 [单窗口过滤器](https://developer.apple.com/documentation/screencapturekit/sccontentfilter/init%28desktopindependentwindow%3A%29)、[屏幕截图接口](https://developer.apple.com/documentation/screencapturekit/scscreenshotmanager)、[进程事件投递](https://developer.apple.com/documentation/coregraphics/cgevent/posttopid%28_%3A%29) 和 [OpenSSH](https://man.openbsd.org/ssh)。

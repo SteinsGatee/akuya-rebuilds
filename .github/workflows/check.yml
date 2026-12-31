@@ -69,7 +69,7 @@ jobs:
           python3 projects/16-xnulinux/verify_vm.py "$RUNNER_TEMP/kernel/boot/vmlinuz-$RELEASE"
   tools:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false}
@@ -83,8 +83,13 @@ jobs:
         with: {node-version: 24}
       - name: 03 · Rust migration and differential replay
         run: cd projects/03-rust-anything && sh test.sh
-      - name: 05 · Solid modelling, export and MCP
-        run: cd projects/05-forma && sh test.sh
+      - name: 05 · Solid modelling, STEP and Blender conversion, MCP
+        working-directory: projects/05-forma
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender libgl1 libglu1-mesa
+          python -m pip install -r requirements.txt
+          sh test.sh
       - name: 14 · Encrypted transfer between separate processes
         run: cd projects/14-tailcat && sh test.sh
       - name: 18 · Tool gateway
@@ -112,6 +117,12 @@ jobs:
         run: |
           python -m pip install -r requirements.txt
           sh test.sh
+      - name: 17 · AppKit window over a temporary SSH connection
+        if: runner.os == 'macOS'
+        working-directory: projects/17-wsm
+        run: |
+          python -m pip install asyncssh
+          python test_ssh.py
       - name: 12 · Swift replay and UDP
         if: runner.os == 'macOS'
         working-directory: projects/12-reloc

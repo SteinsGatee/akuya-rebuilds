@@ -85,7 +85,7 @@ Linux 设备路径支持带 `MACH_RCV_TIMEOUT` 的单独接收调用，最长 60
 
 ## 原版功能对照
 
-依据 [xnulinux 的架构说明](https://github.com/AFK-surf/xnulinux/tree/e1aacf6ce3018139ac3457b0e540056818fd3af1)。这里的测试机是隔离的 ARM64 Linux 6.12.123，客户程序由 Apple Clang 编译。
+依据 [xnulinux 的架构说明](https://github.com/AFK-surf/xnulinux/tree/e1aacf6ce3018139ac3457b0e540056818fd3af1)。三个模块已在 ARM64 Linux 6.12.123 和 x86-64 Linux 两种隔离虚拟机里加载并测试。Apple Clang 编译的客户程序在 ARM64 环境中验证。
 
 | 原版能力 | 本次实现 | 实际检查 | 仍有差距 |
 | --- | --- | --- | --- |

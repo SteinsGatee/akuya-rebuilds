@@ -1,0 +1,14 @@
+units("mm")
+width = 76
+def drill(r=2.5) = cyl(r,12)
+holes = [(x,y,2.5) for (x,y) in [(-30,-18),(-30,18),(30,-18),(30,18)]]
+seat = box(width,52,5,z0=0)
+  | fillet(vertical,7)
+  | cut(drill(), at=holes)
+  | cut(cyl(4.5,3), at=[(p[0],p[1],4.5) for p in holes])
+  | add(cyl(21,4,z0=5))
+  | add(cyl(14,8,z0=9))
+  | cut(cyl(8,20,z0=-1))
+  | mat("anodized",color=(0.21,0.52,0.68),metallic=0.7,roughness=0.32)
+assert section_loops(seat, 1.5) == 6
+assert grounded(seat)

@@ -39,3 +39,34 @@ public enum NMEA {
         return parts[0].components(separatedBy: ",")
     }
 }
+
+public extension NMEA {
+    /// Parse the two simulated sentences emitted by RouteCast and verify they describe a single fix.
+    static func decode(_ text: String) throws -> Fix {
+        let lines = text.split(whereSeparator:\.isNewline)
+        guard lines.count == 2 else { throw RouteError("请提供一组 RMC 和 GGA 报文") }
+        let rmc = try verifiedPayload(String(lines[0]))
+        let gga = try verifiedPayload(String(lines[1]))
+        guard rmc.count == 13, gga.count == 15, rmc[0] == "GPRMC", gga[0] == "GPGGA",
+              rmc[2] == "A", rmc[12] == "S", gga[6] == "8",
+              rmc[1] == gga[1], Array(rmc[3...6]) == Array(gga[2...5]),
+              let knots=Double(rmc[7]), let course=Double(rmc[8]), let elevation=Double(gga[9]),
+              gga[10] == "M" else { throw RouteError("需要位置一致且标为模拟数据的 RMC、GGA 报文") }
+        func degrees(_ digits: String, _ sign: String, positive: String, negative: String) throws -> Double {
+            guard let raw=Double(digits), raw.isFinite, raw >= 0,
+                  sign == positive || sign == negative else { throw RouteError("报文经纬度无效") }
+            let whole = floor(raw/100), minutes = raw-whole*100
+            guard minutes < 60 else { throw RouteError("报文分值应小于 60") }
+            return (whole + minutes/60) * (sign == positive ? 1 : -1)
+        }
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier:"en_US_POSIX")
+        parser.timeZone = TimeZone(secondsFromGMT:0)
+        parser.dateFormat = "ddMMyyHHmmss.SS"
+        parser.twoDigitStartDate = Date(timeIntervalSince1970:0)
+        guard let time = parser.date(from:rmc[9]+rmc[1]) else { throw RouteError("报文时间无效") }
+        return try Fix(lat:degrees(rmc[3],rmc[4],positive:"N",negative:"S"),
+                       lon:degrees(rmc[5],rmc[6],positive:"E",negative:"W"),
+                       altitude:elevation, time:time, speed:knots*1852/3600, course:course == 360 ? 0 : course)
+    }
+}

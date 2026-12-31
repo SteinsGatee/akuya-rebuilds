@@ -6,7 +6,8 @@ import FoundationXML
 import CoreLocation
 #endif
 
-public struct RouteError: Error, CustomStringConvertible {
+public struct RouteError: LocalizedError, CustomStringConvertible {
+    public var errorDescription: String? { description }
     public let description: String
     public init(_ message: String) { description = message }
 }
@@ -53,15 +54,22 @@ public struct Route: Sendable {
         self.points = points
     }
 
-    public init(gpx: Data) throws {
+    public init(gpx: Data, speedIfUntimed: Double? = nil, start: Date = Date()) throws {
         let reader = GPXReader()
+        reader.allowUntimed = speedIfUntimed != nil
         let parser = XMLParser(data: gpx)
         parser.delegate = reader
         parser.shouldResolveExternalEntities = false
+        parser.shouldProcessNamespaces = true
         guard parser.parse(), reader.problem == nil else {
             throw reader.problem ?? RouteError("GPX 格式错误，第 \(parser.lineNumber) 行")
         }
-        try self.init(reader.points)
+        if reader.untimed > 0, let speed = speedIfUntimed {
+            guard reader.untimed == reader.points.count else { throw RouteError("轨迹只能全部带时间，或全部不带时间") }
+            try self.init(waypoints: reader.points.map(Waypoint.init), speed: speed, start: start)
+        } else {
+            try self.init(reader.points)
+        }
     }
 
     // Piecewise linear coordinates on the shortest longitude arc. Speed and
@@ -120,6 +128,8 @@ private final class GPXReader: NSObject, XMLParserDelegate {
     var lat: Double?, lon: Double?, altitude: Double?, time: Date?
     var text = ""
     var inPoint = false
+    var allowUntimed = false, hasTimestamp = false
+    var untimed = 0
     let iso = ISO8601DateFormatter()
     let fractional: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
@@ -136,6 +146,7 @@ private final class GPXReader: NSObject, XMLParserDelegate {
             lon = attrs["lon"].flatMap(Double.init)
             altitude = 0
             time = nil
+            hasTimestamp = false
         }
     }
 
@@ -147,9 +158,15 @@ private final class GPXReader: NSObject, XMLParserDelegate {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         switch name {
         case "ele": altitude = Double(value)
-        case "time": time = fractional.date(from: value) ?? iso.date(from: value)
+        case "time":
+            hasTimestamp = true
+            time = fractional.date(from: value) ?? iso.date(from: value)
         case "trkpt", "rtept", "wpt":
             inPoint = false
+            if !hasTimestamp && allowUntimed {
+                untimed += 1
+                time = Date(timeIntervalSince1970:0)
+            }
             if let lat, let lon, let altitude, let time,
                let point = try? Fix(lat: lat, lon: lon, altitude: altitude, time: time) {
                 points.append(point)

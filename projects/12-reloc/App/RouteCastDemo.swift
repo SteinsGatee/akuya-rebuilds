@@ -6,9 +6,9 @@ import RouteKit
 struct RouteCastDemo: App {
     var body: some Scene {
         WindowGroup {
-            TrackDocument()
+            DeskHome()
                 #if os(macOS)
-                .frame(minWidth: 380, idealWidth: 540, minHeight: 550, idealHeight: 790)
+                .frame(minWidth: 440, idealWidth: 710, minHeight: 590, idealHeight: 875)
                 #endif
         }
     }
@@ -48,6 +48,7 @@ struct TrackDocument: View {
         }
         .tint(.routeAccent)
         .onAppear { if playback == nil { sample() } }
+        .onDisappear { playback?.pause() }
         .fileImporter(isPresented: $importing,
                       allowedContentTypes: [UTType(filenameExtension: "gpx") ?? .xml, .xml]) { result in
             do { load(try result.get()) }

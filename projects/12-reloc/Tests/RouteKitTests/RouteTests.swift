@@ -10,6 +10,8 @@ func reject<T>(_ action: @autoclosure () throws -> T) {
 
 @main struct RouteChecks {
     static func main() async throws {
+        try await testRuns()
+        try testStorage()
         let start = Date(timeIntervalSince1970: 0)
         let route = try Route([Fix(lat: 0, lon: 179.99, time: start),
                                Fix(lat: 0, lon: -179.99, time: start.addingTimeInterval(20))])

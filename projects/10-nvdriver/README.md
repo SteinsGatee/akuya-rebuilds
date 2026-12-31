@@ -90,7 +90,7 @@ make clean
 | 原版功能 | 本次实现 | 实际检查 | 仍有差距 |
 | --- | --- | --- | --- |
 | GPU 内存和命令提交 | `akgpu.ko`、隔离句柄、命令环、完成序号、队列反压与回收 | ARM64 Linux 6.12.123 虚拟机实际加载、收发、卸载，检查跨会话、失效句柄、越界和满队列 | 内核驱动操作软件缓冲区，未直接管理物理显存、固件和 GSP |
-| CUDA 应用 | 自写 CUDA Driver ABI 子集、PTX 解释、流和上下文 | macOS 用户态、ARM64 Linux 设备后端均逐项核对 1,172 个 FP32 结果 | 不接管系统驱动，未实现 NVIDIA RM/UVM、通用 CUDA 库或 PyTorch 支持 |
+| CUDA 应用 | 自写 CUDA Driver ABI 子集、PTX 解释、流和上下文 | macOS 用户态、ARM64 和 x86-64 Linux 设备后端均逐项核对 1,172 个 FP32 结果，官方 ptxas 完成 sm_80 汇编 | 不接管系统驱动，未实现 NVIDIA RM/UVM、通用 CUDA 库或 PyTorch 支持 |
 | 实机基准 | 同一份 C 与 PTX 用系统 NVIDIA 驱动执行 | `make gpu-test` 需有 NVIDIA 硬件，当前测试机未运行 | 尚缺真实显卡吞吐和兼容性数据 |
 | 设备枚举与监测 | `aknv.ko`、PCI、SMI、快照差异 | 虚拟机实际读出 virtio GPU，NVIDIA 多卡与掉卡场景由示例数据覆盖 | 未实现 NVML 替代库 |
 | 图形、桌面和视频 | 保留已装驱动 | 无硬件测试 | 未实现 Vulkan、DRM/KMS、NVENC/NVDEC |

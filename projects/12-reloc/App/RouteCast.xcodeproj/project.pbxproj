@@ -11,6 +11,11 @@
         AC0000000000000000000003 /* ReplayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000013; };
         AC0000000000000000000004 /* walk.gpx in Resources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000014; };
         AC0000000000000000000005 /* RouteKit in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000071; };
+        AC1000000000000000000001 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC1000000000000000000002; };
+        AC2000000000000000000001 /* MapPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC2000000000000000000002; };
+        AC3000000000000000000001 /* DeskViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3000000000000000000002; };
+        AC4000000000000000000001 /* LibraryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC4000000000000000000002; };
+        AC5000000000000000000001 /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5000000000000000000002; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,6 +24,11 @@
         AC0000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplayView.swift; sourceTree = "<group>"; };
         AC0000000000000000000014 = {isa = PBXFileReference; explicitFileType = text.xml; name = walk.gpx; path = ../examples/walk.gpx; sourceTree = "<group>"; };
         AC0000000000000000000015 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RouteCastDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        AC1000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+        AC2000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPlanner.swift; sourceTree = "<group>"; };
+        AC3000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskViews.swift; sourceTree = "<group>"; };
+        AC4000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViews.swift; sourceTree = "<group>"; };
+        AC5000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -28,6 +38,11 @@
                 AC0000000000000000000011 /* RouteCastDemo.swift */,
                 AC0000000000000000000012 /* Playback.swift */,
                 AC0000000000000000000013 /* ReplayView.swift */,
+                AC1000000000000000000002 /* Workspace.swift */,
+                AC2000000000000000000002 /* MapPlanner.swift */,
+                AC3000000000000000000002 /* DeskViews.swift */,
+                AC4000000000000000000002 /* LibraryViews.swift */,
+                AC5000000000000000000002 /* Shortcuts.swift */,
                 AC0000000000000000000014 /* walk.gpx */,
                 AC0000000000000000000021 /* Products */,
             );
@@ -45,7 +60,7 @@
         AC0000000000000000000030 = {
             isa = PBXSourcesBuildPhase;
             buildActionMask = 2147483647;
-            files = (AC0000000000000000000001, AC0000000000000000000002, AC0000000000000000000003,);
+            files = (AC0000000000000000000001, AC5000000000000000000001, AC4000000000000000000001, AC3000000000000000000001, AC2000000000000000000001, AC1000000000000000000001, AC0000000000000000000002, AC0000000000000000000003,);
             runOnlyForDeploymentPostprocessing = 0;
         };
         AC0000000000000000000031 = {
@@ -123,7 +138,10 @@
                 CODE_SIGN_STYLE = Automatic;
                 CURRENT_PROJECT_VERSION = 1;
                 ENABLE_APP_SANDBOX = YES;
-                ENABLE_USER_SELECTED_FILES = readonly;
+                ENABLE_USER_SELECTED_FILES = readwrite;
+                ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+                ENABLE_RESOURCE_ACCESS_LOCATION = YES;
+                INFOPLIST_FILE = Info.plist;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_CFBundleDisplayName = RouteCast;
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -147,7 +165,10 @@
                 CODE_SIGN_STYLE = Automatic;
                 CURRENT_PROJECT_VERSION = 1;
                 ENABLE_APP_SANDBOX = YES;
-                ENABLE_USER_SELECTED_FILES = readonly;
+                ENABLE_USER_SELECTED_FILES = readwrite;
+                ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+                ENABLE_RESOURCE_ACCESS_LOCATION = YES;
+                INFOPLIST_FILE = Info.plist;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_CFBundleDisplayName = RouteCast;
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

@@ -36,8 +36,11 @@ final class Loopback {
 }
 
 let usage = """
-routecast FILE.gpx [--rate 1] [--hz 1] [--udp PORT | --xcode | --simulator]
+routecast FILE.gpx [--rate 1] [--hz 1] [--udp PORT | --gpx | --xcode | --simulator]
+    [--speed MPS] [--start FRACTION] [--loop LAPS | --return LAPS] [--distance METRES] [--stops METRES] [--turns]
+routecast --point LAT,LON[,ALT] --seconds N [--heading DEGREES] [--speed MPS] [--rate 1] [--hz 1]
 routecast --verify < route.nmea
+routecast --decode < route.nmea > restored.gpx
 """
 
 @main struct RouteCast {
@@ -61,31 +64,82 @@ routecast --verify < route.nmea
             print("\(count) 条 NMEA 校验通过")
             return
         }
-        let route = try Route(gpx: Data(contentsOf: URL(fileURLWithPath: path)))
+        if path == "--decode" {
+            var points = [Fix]()
+            while let line = readLine() {
+                guard let second = readLine() else { throw RouteError("每组 RMC 后都要有 GGA") }
+                points.append(try NMEA.decode(line + "\n" + second))
+            }
+            try FileHandle.standardOutput.write(contentsOf:Route(points).gpx(name:"NMEA 回读"))
+            return
+        }
         var rate = 1.0, hz = 1.0
         var udp: Loopback?
-        var xcode = false, simulator = false
+        var xcode = false, simulator = false, gpx = false
+        var config = TestOptions()
+        var anchor: Waypoint?
+        var duration: Double?, direction: Double?
+        var generated = path == "--point"
+        if generated {
+            anchor = try Waypoint(args.popFirst() ?? "")
+            config.mode = .stationary
+        }
+        func number() throws -> Double {
+            guard let input = args.popFirst(), let value = Double(input), value.isFinite else { throw RouteError(usage) }
+            return value
+        }
         while let opt = args.popFirst() {
             switch opt {
-            case "--rate": rate = Double(args.popFirst() ?? "") ?? 0
-            case "--hz": hz = Double(args.popFirst() ?? "") ?? 0
+            case "--rate": rate = try number()
+            case "--hz": hz = try number()
             case "--udp":
                 guard let port = UInt16(args.popFirst() ?? ""), port > 0 else { throw RouteError(usage) }
                 udp = try Loopback(port)
             case "--xcode": xcode = true
+            case "--gpx": gpx = true
             case "--simulator": simulator = true
+            case "--seconds": duration = try number()
+            case "--heading":
+                direction = try number()
+                config.mode = .joystick
+            case "--speed":
+                config.speed = try number()
+                generated = true
+            case "--start":
+                config.startFraction = try number()
+                generated = true
+            case "--loop","--return":
+                guard let laps = Int(args.popFirst() ?? ""), laps > 0, config.laps == nil else { throw RouteError(usage) }
+                config.laps = laps
+                config.kind = opt == "--loop" ? .loop : .returnTrip
+                generated = true
+            case "--distance":
+                config.maxMetres = try number()
+                generated = true
+            case "--stops":
+                config.stopEvery = try number()
+                generated = true
+            case "--turns":
+                config.slowTurns = true
+                generated = true
             default: throw RouteError(usage)
             }
         }
-        guard [udp != nil, xcode, simulator].filter({ $0 }).count <= 1 else { throw RouteError(usage) }
-        if xcode {
-            let iso = ISO8601DateFormatter()
-            iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            print(#"<?xml version="1.0"?><gpx version="1.1" creator="RouteCast" xmlns="http://www.topografix.com/GPX/1/1">"#)
-            for p in route.points {
-                print("<wpt lat=\"\(p.lat)\" lon=\"\(p.lon)\"><ele>\(p.altitude)</ele><time>\(iso.string(from: p.time))</time></wpt>")
-            }
-            print("</gpx>")
+        guard [udp != nil,xcode,simulator,gpx].filter({ $0 }).count <= 1,
+              rate > 0, (0.01...100).contains(hz) else { throw RouteError(usage) }
+        let route: Route
+        if let anchor {
+            guard let duration, duration > 0, duration < 1e9,
+                  direction.map({ (0..<360).contains($0) }) ?? true,
+                  config.laps == nil, config.startFraction == 0, config.stopEvery == nil,
+                  !config.slowTurns else { throw RouteError(usage) }
+            route = try Route(waypoints:[anchor],speed:config.speed)
+        } else {
+            guard direction == nil, duration == nil else { throw RouteError(usage) }
+            route = try Route(gpx:Data(contentsOf:URL(fileURLWithPath:path)),speedIfUntimed:config.speed)
+        }
+        if !generated && (xcode || gpx) {
+            try FileHandle.standardOutput.write(contentsOf:route.gpx(name:"RouteCast",waypointsOnly:xcode))
             return
         }
         #if os(macOS)
@@ -101,7 +155,7 @@ routecast --verify < route.nmea
         #else
         if simulator { throw RouteError("--simulator 需要 macOS 和 Xcode") }
         #endif
-        try await route.play(hz: hz, rate: rate) { p in
+        func emit(_ p:Fix) throws {
             #if os(macOS)
             if simulator {
                 try simctl(["set", "\(p.lat),\(p.lon)"])
@@ -111,6 +165,35 @@ routecast --verify < route.nmea
             let data = Data(NMEA.encode(p).utf8)
             if let udp { try udp.write(data) }
             else { try FileHandle.standardOutput.write(contentsOf: data) }
+        }
+        if !generated {
+            try await route.play(hz:hz,rate:rate,onFix:emit)
+            return
+        }
+        var test = try TestRun(points:route.points.map(Waypoint.init),options:config,epoch:route.points[0].time)
+        if let direction {
+            let rad = direction * .pi / 180
+            try test.steer(x:sin(rad),y: -cos(rad),lock:true)
+        }
+        try test.play()
+        var output = [Fix]()
+        let epoch = ContinuousClock.now
+        while true {
+            try Task.checkCancellation()
+            if xcode || gpx { output.append(test.fix) }
+            else {
+                let offset = test.elapsed/rate
+                guard offset < 1e10 else { throw RouteError("回放时长超出范围") }
+                try await Task.sleep(until:epoch.advanced(by:.seconds(offset)),clock:.continuous)
+                try emit(test.fix)
+            }
+            let left = duration.map { $0 - test.elapsed } ?? .infinity
+            if test.finished || left < 1e-8 { break }
+            try test.advance(by:min(1/hz,left))
+        }
+        if !output.isEmpty {
+            let data = try Route(output).gpx(name:"RouteCast 测试",waypointsOnly:xcode)
+            try FileHandle.standardOutput.write(contentsOf:data)
         }
     }
 }
