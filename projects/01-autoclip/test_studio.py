@@ -24,7 +24,9 @@ class DesktopFlow(unittest.TestCase):
         self.app = Studio(self.root)
         self.addCleanup(self.app.close)
         self.root.update()
-        self.error = self.enterContext(patch("studio.messagebox.showerror"))
+        alerts = patch("studio.messagebox.showerror")
+        self.error = alerts.start()
+        self.addCleanup(alerts.stop)
 
     def wait(self, predicate=lambda: True):
         deadline = time.monotonic() + 30

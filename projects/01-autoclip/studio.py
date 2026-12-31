@@ -276,7 +276,6 @@ class Studio:
                 widget.state(["!disabled" if enabled and not self.busy else "disabled"])
         self.list.configure(state="disabled" if self.busy else "normal")
         self.play_btn.configure(text="停止预览" if self.playing else "播放原片")
-        self.preview_btn.configure(text="停止预览" if self.playing else "预览此段")
 
     def job(self, text, work, done):
         self.stop()
@@ -340,6 +339,7 @@ class Studio:
         self.video, self.info = video, info
         self.takes, self.cues, self.result, self.subtitles = [], [], None, None
         self.sub_btn.configure(text="添加字幕")
+        self.screen.delete("all")
         self.filename.configure(text=f"{video.name}  ·  {clock(self.duration)}")
         self.length.set(str(min(15, max(1, int(self.duration / 3)))))
         self.start_input.configure(to=self.duration)
@@ -356,6 +356,7 @@ class Studio:
             self.sub_btn.configure(text="更换字幕")
             self.takes, self.cues = [], []
             self.refresh()
+            self.position()
             self.status.set(f"字幕已选 {self.subtitles.name}，请重新分析。")
 
     def find(self):
@@ -537,11 +538,11 @@ class Studio:
         Thread(target=decode, args=(self.video, at, until, self.frames, self.stop_event), daemon=True).start()
 
     def play(self, selection=False):
-        if self.playing:
-            self.stop()
-        elif selection:
+        if selection:
             if self.apply(preview=False):
                 self.seek(self.current.start, self.current.end)
+        elif self.playing:
+            self.stop()
         else:
             self.seek(self.cursor if self.cursor < self.duration - .1 else 0, self.duration)
 

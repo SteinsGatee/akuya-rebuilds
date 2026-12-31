@@ -1,21 +1,34 @@
 """Exercise actual capture and mouse delivery in a private Xvfb process only."""
+
 import os
 import subprocess
 import sys
 import time
 from io import BytesIO
+
 from PIL import Image
 
 if sys.argv[1:] != ["--inside-display"]:
-    subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 800x600x24",
-                    sys.executable, __file__, "--inside-display"], check=True)
+    subprocess.run(
+        [
+            "xvfb-run",
+            "-a",
+            "-s",
+            "-screen 0 800x600x24",
+            sys.executable,
+            __file__,
+            "--inside-display",
+        ],
+        check=True,
+    )
     sys.exit()
 
-if "xvfb-run" not in os.environ.get("XAUTHORITY",""):
+if "xvfb-run" not in os.environ.get("XAUTHORITY", ""):
     sys.exit("Run python3 verify_x11.py to create a separate virtual display")
 
 import tkinter as tk
-from desktop import Desktop, Controls
+
+from desktop import Controls, Desktop
 
 window = tk.Tk()
 window.overrideredirect(True)
@@ -25,8 +38,11 @@ window.bind("<Button-1>", lambda e: window.configure(bg="#0055dd"))
 window.update()
 desk = Desktop(True)
 controls = Controls(desk)
+
+
 def pixel():
-    return Image.open(BytesIO(desk.frame())).getpixel((400,300))
+    return Image.open(BytesIO(desk.frame())).getpixel((400, 300))
+
 
 try:
     assert pixel()[0] > 190

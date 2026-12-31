@@ -1,10 +1,11 @@
 """Verify the stdio service end-to-end, including geometry and PNG exports."""
+
 import base64
 import json
-from pathlib import Path
 import struct
 import subprocess
 import tempfile
+from pathlib import Path
 
 binary = Path("target/debug/cutplane").resolve()
 features = json.loads(Path("examples/clip.json").read_text())["features"]
@@ -15,8 +16,9 @@ def call(name):
 
 
 with tempfile.TemporaryDirectory() as td:
-    child = subprocess.Popen([str(binary), "mcp"], cwd=td, text=True,
-                             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    child = subprocess.Popen(
+        [str(binary), "mcp"], cwd=td, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    )
 
     def rpc(rid, method, params):
         data = {"jsonrpc": "2.0", "method": method, "params": params}
@@ -40,7 +42,10 @@ with tempfile.TemporaryDirectory() as td:
         assert json.loads(result[0]["text"])["measurements"] == report
         preview = base64.b64decode(result[1]["data"])
         assert preview == (directory / "preview.png").read_bytes()
-        assert preview.startswith(b"\x89PNG") and struct.unpack_from(">II",preview,16)==(840,560)
+        assert preview.startswith(b"\x89PNG") and struct.unpack_from(">II", preview, 16) == (
+            840,
+            560,
+        )
         stl = (directory / "part.stl").read_bytes()
         assert len(stl) == report["triangles"] * 50 + 84
         obj = (directory / "part.obj").read_text()

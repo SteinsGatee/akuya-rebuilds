@@ -3,11 +3,12 @@
 Run from the root after npm ci in each project. No dev server, external bundler
 or extra Python packages are needed. All web libraries stay with their notices.
 """
-from io import BytesIO
+
 import json
-from pathlib import Path
 import subprocess
-from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+from io import BytesIO
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 APPS = {
@@ -51,7 +52,7 @@ def run_js(folder, code):
 
 
 def notices(root):
-    lock=json.loads((root/"package-lock.json").read_text())["packages"]
+    lock = json.loads((root / "package-lock.json").read_text())["packages"]
     for dep, meta in lock.items():
         if not dep or meta.get("dev"):
             continue
@@ -59,22 +60,26 @@ def notices(root):
         version = meta["version"]
         name = dep.removeprefix("node_modules/")
         license_file = next((p for p in sorted(package.glob("LICENSE*")) if p.is_file()), None)
-        terms = license_file.read_text() if license_file else meta.get("license","")
+        terms = license_file.read_text() if license_file else meta.get("license", "")
         yield f"{name} {version}\nhttps://www.npmjs.com/package/{name}/v/{version}\n{terms}"
-    for path in (root/"REACT-BITS-LICENSE.txt",root/"src/vendor/LICENSE.react-bits.txt"):
+    for path in (root / "REACT-BITS-LICENSE.txt", root / "src/vendor/LICENSE.react-bits.txt"):
         if path.exists():
-            yield "React Bits\nhttps://reactbits.dev/\n"+path.read_text()
+            yield "React Bits\nhttps://reactbits.dev/\n" + path.read_text()
 
 
 def package():
-    result=BytesIO()
-    licenses=set()
+    result = BytesIO()
+    licenses = set()
     with ZipFile(result, "w") as archive:
-        def put(filename,data):
-            file=ZipInfo(filename, date_time=(2026,12,31,0,0,0))
-            file.external_attr=0o100644<<16
-            archive.writestr(file,data,compress_type=ZIP_DEFLATED,compresslevel=9)
-        put("README.txt", """周榜重写实验室 · 解压后，用近期版本的 Chrome 打开 HTML 文件。
+
+        def put(filename, data):
+            file = ZipInfo(filename, date_time=(2026, 12, 31, 0, 0, 0))
+            file.external_attr = 0o100644 << 16
+            archive.writestr(file, data, compress_type=ZIP_DEFLATED, compresslevel=9)
+
+        put(
+            "README.txt",
+            """周榜重写实验室 · 解压后，用近期版本的 Chrome 打开 HTML 文件。
 
 04-Pitboard          查看社区记录，按显卡、项目和开发阶段筛选。联网时可手动刷新。
 09-Arcade            编辑游戏并导出 HTML。games 文件夹里还有八个能单独玩的成品。
@@ -83,21 +88,22 @@ def package():
 
 编辑器和游戏都在本地运行。源代码、作者说明、依赖和测试见
 https://github.com/SteinsGatee/akuya-rebuilds
-""")
+""",
+        )
         for folder, name in APPS.items():
-            root=ROOT/"projects"/folder
-            html=run_js(root, BUILD)
+            root = ROOT / "projects" / folder
+            html = run_js(root, BUILD)
             assert html.lower().lstrip().startswith(b"<!doctype html")
-            put(name,html)
+            put(name, html)
             licenses.update(notices(root))
-            print(name,len(html),flush=True)
-        games=json.loads(run_js(ROOT/"projects/09-opengame", ARCADE))
-        for game,html in games.items():
-            put(f"games/{game}.html",html)
-        put("THIRD-PARTY.txt","\n\n".join(sorted(licenses)))
+            print(name, len(html), flush=True)
+        games = json.loads(run_js(ROOT / "projects/09-opengame", ARCADE))
+        for game, html in games.items():
+            put(f"games/{game}.html", html)
+        put("THIRD-PARTY.txt", "\n\n".join(sorted(licenses)))
     return result.getvalue()
 
 
-if __name__=="__main__":
-    (ROOT/"examples").mkdir(exist_ok=True)
-    (ROOT/"examples/try-it.zip").write_bytes(package())
+if __name__ == "__main__":
+    (ROOT / "examples").mkdir(exist_ok=True)
+    (ROOT / "examples/try-it.zip").write_bytes(package())

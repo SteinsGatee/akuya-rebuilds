@@ -1,9 +1,9 @@
-import {readFeed, endpoint} from './src/feed.mjs'
-import {readFile, writeFile} from 'node:fs/promises'
+import { readFeed, endpoint } from './src/feed.mjs'
+import { readFile, writeFile } from 'node:fs/promises'
 
 const file = process.argv[2]
 async function fresh() {
-  const response = await fetch(endpoint, {signal: AbortSignal.timeout(20000)})
+  const response = await fetch(endpoint, { signal: AbortSignal.timeout(20000) })
   if (!response.ok) throw new Error('Source returned HTTP ' + response.status)
   return response.json()
 }

@@ -1,65 +1,77 @@
 /** Test the exact archive advertised in the README, with network disabled. */
-import {execFileSync} from 'node:child_process'
-import {mkdtemp, readFile, readdir, rm} from 'node:fs/promises'
-import {createRequire} from 'node:module'
-import {tmpdir} from 'node:os'
-import {join} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 
 const require = createRequire(new URL('../projects/04-portwatch-vi/package.json', import.meta.url))
-const {chromium} = require('playwright-core')
-const folder = await mkdtemp(join(tmpdir(),'akuya preview '))
-const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || 'chrome',args:['--enable-unsafe-swiftshader']})
-const errors=[]
+const { chromium } = require('playwright-core')
+const folder = await mkdtemp(join(tmpdir(), 'akuya preview '))
+const browser = await chromium.launch({
+  channel: process.env.CHROME_CHANNEL || 'chrome',
+  args: ['--enable-unsafe-swiftshader'],
+})
+const errors = []
 try {
-  execFileSync('unzip',['-q','examples/try-it.zip','-d',folder])
-  const page = await browser.newPage({offline:true, reducedMotion:'reduce',viewport:{width:1200,height:850}})
+  execFileSync('unzip', ['-q', 'examples/try-it.zip', '-d', folder])
+  const page = await browser.newPage({
+    offline: true,
+    reducedMotion: 'reduce',
+    viewport: { width: 1200, height: 850 },
+  })
   page.setDefaultTimeout(7000)
-  page.on('pageerror',error=>errors.push(error.message))
-  page.on('request',r=>{if(/^https?:/.test(r.url())) errors.push('unexpected network access: '+r.url())})
-  async function visit(name){
-    await page.goto(pathToFileURL(join(folder,name)).href)
-    await page.waitForFunction(()=>document.body.innerText.length>0)
-    console.log(name,await page.title())
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('request', (r) => {
+    if (/^https?:/.test(r.url())) errors.push('unexpected network access: ' + r.url())
+  })
+  async function visit(name) {
+    await page.goto(pathToFileURL(join(folder, name)).href)
+    await page.waitForFunction(() => document.body.innerText.length > 0)
+    console.log(name, await page.title())
   }
   async function download(button) {
-    const [file]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:button}).click()])
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: button }).click(),
+    ])
     return readFile(await file.path())
   }
 
   await visit('04-Pitboard.html')
   await page.getByLabel('查找项目').fill('VIctory')
   await page.locator('.line').first().click()
-  assert.equal(await page.locator('.detail li').count(),6)
+  assert.equal(await page.locator('.detail li').count(), 6)
   await visit('13-PixelFX.html')
   await page.getByLabel('搜索特效').fill('jelly')
-  await page.getByRole('button',{name:'水母',exact:true}).click()
-  assert.equal((await download(/下载序列图 PNG/)).readUInt32BE(16),288)
+  await page.getByRole('button', { name: '水母', exact: true }).click()
+  assert.equal((await download(/下载序列图 PNG/)).readUInt32BE(16), 288)
   await visit('20-Lantern.html')
-  await page.getByRole('button',{name:'镜头 2',exact:true}).click()
-  assert.equal((await download('保存当前帧')).readUInt32BE(16),540)
+  await page.getByRole('button', { name: '镜头 2', exact: true }).click()
+  assert.equal((await download('保存当前帧')).readUInt32BE(16), 540)
   await visit('09-Arcade.html')
-  const frame=page.frameLocator('iframe')
-  await frame.getByRole('button',{name:'开始游戏'}).click()
+  const frame = page.frameLocator('iframe')
+  await frame.getByRole('button', { name: '开始游戏' }).click()
   await frame.locator('[data-state="play"]').waitFor()
-  assert.match((await download(/导出游戏 HTML/)).toString(),/<!doctype html>/i)
-  const games=await readdir(join(folder,'games'))
-  assert.equal(games.length,8)
-  await page.setViewportSize({width:390,height:844})
-  for (const file of games){
-    await visit('games/'+file)
+  assert.match((await download(/导出游戏 HTML/)).toString(), /<!doctype html>/i)
+  const games = await readdir(join(folder, 'games'))
+  assert.equal(games.length, 8)
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const file of games) {
+    await visit('games/' + file)
     await page.locator('#play').press('Enter')
     await page.locator('[data-state="play"]').waitFor()
     await page.locator('#pause').click()
     await page.locator('[data-state="paused"]').waitFor()
     await page.locator('#play').click()
     await page.locator('[data-state="play"]').waitFor()
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
-  assert.deepEqual(errors,[])
+  assert.deepEqual(errors, [])
   console.log('4 local editors and 8 standalone games verified without network access.')
 } finally {
   await browser.close()
-  await rm(folder,{recursive:true,force:true})
+  await rm(folder, { recursive: true, force: true })
 }
