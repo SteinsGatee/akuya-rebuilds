@@ -1,0 +1,29 @@
+{
+  "duration": 12.0,
+  "clips": [
+    {
+      "start": 2.0,
+      "end": 5.0,
+      "score": 0.48781,
+      "focus": 0.574,
+      "signals": {
+        "audio": 0.0,
+        "motion": 0.764,
+        "text": 0.506
+      },
+      "excerpt": "三、二、一，发射成功！"
+    },
+    {
+      "start": 7.5,
+      "end": 10.5,
+      "score": 0.39481,
+      "focus": 0.42,
+      "signals": {
+        "audio": 0.0,
+        "motion": 0.458,
+        "text": 0.506
+      },
+      "excerpt": "快看，第一颗流星！"
+    }
+  ]
+}

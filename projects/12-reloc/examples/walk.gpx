@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="RouteCast" xmlns="http://www.topografix.com/GPX/1/1">
+<trk><name>江边 · 向东走四秒，停两秒，再向北走四秒</name><trkseg>
+<trkpt lat="31.240000" lon="121.490000"><ele>4.0</ele><time>2026-12-31T08:59:55Z</time></trkpt>
+<trkpt lat="31.240000" lon="121.490060"><ele>4.0</ele><time>2026-12-31T08:59:59Z</time></trkpt>
+<trkpt lat="31.240000" lon="121.490060"><ele>4.0</ele><time>2026-12-31T09:00:01Z</time></trkpt>
+<trkpt lat="31.240055" lon="121.490060"><ele>5.0</ele><time>2026-12-31T09:00:05Z</time></trkpt>
+</trkseg></trk></gpx>
