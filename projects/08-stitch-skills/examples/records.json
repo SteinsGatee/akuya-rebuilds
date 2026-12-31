@@ -1,0 +1,27 @@
+{
+  "source":"示例数据 · 工作日早高峰",
+  "table":"各站提醒记录",
+  "measure":"count",
+  "group":"line",
+  "fields":[
+    {"key":"station","label":"站点"},
+    {"key":"line","label":"线路"},
+    {"key":"count","label":"提醒次数"},
+    {"key":"first","label":"首条提醒"},
+    {"key":"delay","label":"平均提前量（秒）"}
+  ],
+  "rows":[
+    {"station":"东门站","line":"2 号线","count":132,"first":"06:15","delay":121},
+    {"station":"春江路","line":"2 号线","count":87,"first":"06:26","delay":118},
+    {"station":"沙洲公园","line":"5 号线","count":94,"first":"06:31","delay":120},
+    {"station":"南市","line":"2 号线","count":54,"first":"06:42","delay":123},
+    {"station":"灯塔巷","line":"8 号线","count":63,"first":"06:23","delay":122},
+    {"station":"博物馆","line":"5 号线","count":128,"first":"06:11","delay":109},
+    {"station":"青松桥","line":"8 号线","count":45,"first":"07:03","delay":132},
+    {"station":"植物园","line":"5 号线","count":70,"first":"06:03","delay":120},
+    {"station":"东港","line":"2 号线","count":123,"first":"06:37","delay":114},
+    {"station":"平湖路","line":"8 号线","count":88,"first":"07:16","delay":119},
+    {"station":"石塘","line":"5 号线","count":36,"first":"06:09","delay":112},
+    {"station":"春园","line":"2 号线","count":73,"first":"06:31","delay":124}
+  ]
+}

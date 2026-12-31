@@ -41,13 +41,23 @@ static void run(CUstream stream, int matrix) {
     float factor=2.5f;
     unsigned extent=n;
     void *args[]={&x,&y,&dst,&extent,&factor};
+    CUevent start,end;
+    CUDA(cuEventCreate(&start,0));
+    CUDA(cuEventCreate(&end,0));
+    CUDA(cuEventRecord(start,stream));
     if (matrix) {
         CUDA(cuLaunchKernel(kernel,(n+7)/8,(n+7)/8,1,8,8,1,0,stream,args,NULL));
     } else {
         CUDA(cuLaunchKernel(kernel,(n+127)/128,1,1,128,1,1,0,stream,args,NULL));
     }
     extent=0; /* launch must copy the argument values before returning */
+    CUDA(cuEventRecord(end,stream));
+    CUDA(cuEventSynchronize(end));
     CUDA(cuStreamSynchronize(stream));
+    float elapsed=0;
+    CUDA(cuEventElapsedTime(&elapsed,start,end));
+    CUDA(cuEventDestroy_v2(end));
+    CUDA(cuEventDestroy_v2(start));
     CUDA(cuMemcpyDtoD_v2(copy,dst,bytes));
     CUDA(cuMemcpyDtoH_v2(out,copy,bytes));
     for (unsigned i=0;i<count;i++) {
@@ -63,7 +73,7 @@ static void run(CUstream stream, int matrix) {
             exit(1);
         }
     }
-    printf("%s: %u/%u FP32 results match host calculation\n",name,count,count);
+    printf("%s: %u/%u FP32 results match host calculation (event span %.3f ms)\n",name,count,count,elapsed);
     CUDA(cuMemFree_v2(copy));
     CUDA(cuMemFree_v2(dst));
     CUDA(cuMemFree_v2(y));
@@ -74,8 +84,13 @@ static void run(CUstream stream, int matrix) {
 
 int main(int argc, char **argv) {
 #ifndef HARDWARE
-    if (argc==2 && !strcmp(argv[1],"--module")) CUDA(akUseDeviceQueue());
-    else if (argc>1) { fprintf(stderr,"usage: %s [--module]\n",argv[0]); return 2; }
+    int metal=argc==2 && !strcmp(argv[1],"--metal");
+    if (metal) {
+        CUresult status=akUseMetal();
+        if (status==CUDA_ERROR_NO_DEVICE) { puts("SKIP: no Metal device"); return 77; }
+        CUDA(status);
+    } else if (argc==2 && !strcmp(argv[1],"--module")) CUDA(akUseDeviceQueue());
+    else if (argc>1) { fprintf(stderr,"usage: %s [--module | --metal]\n",argv[0]); return 2; }
 #else
     (void)argc; (void)argv;
 #endif
@@ -92,13 +107,37 @@ int main(int argc, char **argv) {
     CUDA(cuDeviceGetName(name,sizeof(name),device));
     CUDA(cuCtxCreate_v2(&ctx,0,device));
     CUDA(cuMemGetInfo_v2(&available,&total));
+#ifdef HARDWARE
     printf("%s · %zu MiB free / %zu MiB total\n", name, available>>20, total>>20);
+#else
+    printf("%s · logical buffers: %zu MiB free / %zu MiB total\n", name, available>>20, total>>20);
+#endif
     CUDA(cuStreamCreate(&stream,0));
     run(stream,0);
     run(stream,1);
     CUDA(cuStreamDestroy_v2(stream));
     CUDA(cuCtxSynchronize());
     CUDA(cuMemGetInfo_v2(&after,&total));
+#ifndef HARDWARE
+    if (metal) {
+        AKMetalStats stats;
+        CUDA(akGetMetalStats(&stats));
+        printf("Metal: %llu dispatches, %llu threads, %llu B uploaded, %llu B read back, %.3f GPU ms\n",
+               (unsigned long long)stats.dispatches,(unsigned long long)stats.threads,
+               (unsigned long long)stats.uploaded,(unsigned long long)stats.downloaded,stats.gpu_ms);
+        printf("Metal recommended working set: %llu MiB (separate from the software allocation limit)\n",
+               (unsigned long long)(stats.recommended_bytes>>20));
+        if (stats.dispatches!=2 || stats.batches!=2 || stats.threads!=1280 ||
+            stats.uploaded!=18752 || stats.downloaded!=18752) return 1;
+        const size_t bytes=512*1024;
+        const unsigned copies=31;
+        double ms;
+        CUDA(akMetalBlitTest(bytes,copies,&ms));
+        printf("Metal blit: %u x 512 KiB verified",copies);
+        if (ms>0) printf(", %.3f GPU ms, %.2f GB/s payload",ms,(double)bytes*copies/ms/1e6);
+        putchar('\n');
+    }
+#endif
     CUDA(cuCtxDestroy_v2(ctx));
 #ifndef HARDWARE
     if (after != available) { fprintf(stderr,"device buffer leak\n"); return 1; }

@@ -1,5 +1,5 @@
-/* An interpreter for scalar PTX kernels. The parser resolves labels, register
-   names and parameters once, before any launch. No native guest code runs. */
+/* Shared scalar PTX front end and the CPU interpreter. The optional Metal
+   backend consumes only the parsed instructions and numeric operands. */
 #define _POSIX_C_SOURCE 200809L
 #include <ctype.h>
 #include <math.h>
@@ -8,10 +8,6 @@
 #include <string.h>
 #include "ptx.h"
 
-enum op {
-    LD_PARAM, LD_GLOBAL, ST_GLOBAL, MOV, ADD32, ADD64, SUB32, MUL32, MULW, MAD,
-    FADD, FMUL, FMA32, LT, GE, EQ, NE, BRANCH, RETURN
-};
 static const struct { const char *name; int op, count; } opcodes[] = {
     {"ld.param.u32",LD_PARAM,2}, {"ld.param.u64",LD_PARAM,2}, {"ld.param.f32",LD_PARAM,2},
     {"ld.global.u32",LD_GLOBAL,2}, {"ld.global.f32",LD_GLOBAL,2},
@@ -147,6 +143,7 @@ static int compile(CUmodule module, char *text) {
         if (j==n.nlabels || n.offsets[j]>=module->nops) return 0;
         op->fields[0].immediate = n.offsets[j];
     }
+    module->nregs = n.nregs;
     return module->nops && module->code[module->nops-1].opcode == RETURN;
 }
 

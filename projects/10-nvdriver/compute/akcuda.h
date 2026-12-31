@@ -12,13 +12,14 @@ typedef struct ak_context *CUcontext;
 typedef struct ak_module *CUmodule;
 typedef struct ak_module *CUfunction;
 typedef struct ak_stream *CUstream;
+typedef struct ak_event *CUevent;
 
 enum {
     CUDA_SUCCESS = 0, CUDA_ERROR_INVALID_VALUE = 1, CUDA_ERROR_OUT_OF_MEMORY = 2,
     CUDA_ERROR_NOT_INITIALIZED = 3, CUDA_ERROR_NO_DEVICE = 100, CUDA_ERROR_INVALID_DEVICE = 101,
     CUDA_ERROR_INVALID_CONTEXT = 201, CUDA_ERROR_INVALID_PTX = 218,
     CUDA_ERROR_INVALID_HANDLE = 400, CUDA_ERROR_NOT_FOUND = 500,
-    CUDA_ERROR_ILLEGAL_ADDRESS = 700, CUDA_ERROR_LAUNCH_OUT_OF_RESOURCES = 701,
+    CUDA_ERROR_NOT_READY = 600, CUDA_ERROR_ILLEGAL_ADDRESS = 700, CUDA_ERROR_LAUNCH_OUT_OF_RESOURCES = 701,
     CUDA_ERROR_NOT_SUPPORTED = 801, CUDA_ERROR_UNKNOWN = 999
 };
 
@@ -50,7 +51,24 @@ CUresult cuStreamCreate(CUstream *stream, unsigned flags);
 CUresult cuStreamSynchronize(CUstream stream);
 CUresult cuStreamDestroy_v2(CUstream stream);
 
-/* Local extension: select the isolated /dev/akgpu queue before cuCtxCreate. */
+CUresult cuEventCreate(CUevent *event, unsigned flags);
+CUresult cuEventRecord(CUevent event, CUstream stream);
+CUresult cuEventQuery(CUevent event);
+CUresult cuEventSynchronize(CUevent event);
+CUresult cuEventElapsedTime(float *milliseconds, CUevent start, CUevent end);
+CUresult cuEventDestroy_v2(CUevent event);
+
+/* Local extensions. Select a device before creating the thread's context. */
+typedef struct {
+    uint64_t dispatches, threads, uploaded, downloaded, batches;
+    uint64_t recommended_bytes;
+    double gpu_ms;
+} AKMetalStats;
+
+CUresult akUseMetal(void);
+CUresult akGetMetalStats(AKMetalStats *stats);
+CUresult akMetalBlitTest(size_t bytes, unsigned copies, double *milliseconds);
+
 CUresult akUseDeviceQueue(void);
 #ifdef __cplusplus
 }

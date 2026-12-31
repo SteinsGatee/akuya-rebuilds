@@ -5,6 +5,10 @@ import { useCurrentFrame, useVideoConfig } from 'remotion'
 import { createStage } from './stage.js'
 import { actions, checkStory, timeline, palettes } from './timeline.js'
 import original from './examples/lighthouse.json'
+import spring from './examples/spring.json'
+import { Screenplay, Director, LensEditor } from './Director.jsx'
+import { audioTrack, browserBuffer, captions, rate } from './sound.js'
+import { storyboard } from './script.js'
 import { AnimatedContent, usePageScroll } from './Motion.jsx'
 import './studio.css'
 
@@ -16,7 +20,7 @@ function Movie({ story }) {
   useLayoutEffect(() => {
     stage.current = createStage(ref.current, story)
     return () => stage.current.dispose()
-  }, [story.palette, story.coat, width, height])
+  }, [story.palette, story.coat, !!story.cast, width, height])
   useLayoutEffect(() => stage.current.draw(frame, story), [frame, story])
   return <canvas ref={ref} width={width} height={height} aria-label="动画预览" />
 }
@@ -59,6 +63,12 @@ function Seconds({ value, onCommit }) {
 function Studio() {
   usePageScroll()
   const [story, setStory] = useState(original)
+  const [writing, write] = useState(false)
+  const [voice, setVoice] = useState(null)
+  const [voiceName, nameVoice] = useState('')
+  const context = useRef(null)
+  const voiceInput = useRef(null)
+  const takes = useRef(null)
   const [frame, setFrame] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [progress, setProgress] = useState(null)
@@ -73,18 +83,85 @@ function Studio() {
   useEffect(() => {
     const p = player.current
     const onFrame = (e) => setFrame(e.detail.frame)
-    const play = () => setPlaying(true)
-    const pause = () => setPlaying(false)
+    let active
+    const play = () => {
+      setPlaying(true)
+      const track = audioTrack(story, voice)
+      if (!track) return
+      context.current ??= new AudioContext({ sampleRate: rate })
+      context.current.resume()
+      active = context.current.createBufferSource()
+      active.buffer = browserBuffer(track)
+      active.connect(context.current.destination)
+      active.start(0, p.getCurrentFrame() / story.fps)
+    }
+    const pause = () => {
+      active?.stop()
+      active = undefined
+      setPlaying(false)
+    }
     const events = { frameupdate: onFrame, play, pause, ended: pause }
     for (const [type, fn] of Object.entries(events)) p.addEventListener(type, fn)
     return () => {
+      active?.stop()
       for (const [type, fn] of Object.entries(events)) p.removeEventListener(type, fn)
     }
-  }, [])
+  }, [story, voice])
+  useEffect(() => {
+    const container = takes.current
+    const row = container?.children[shot.index]
+    if (!row || !playing) return
+    const top = row.offsetTop
+    if (top < container.scrollTop || top + row.offsetHeight > container.scrollTop + container.clientHeight)
+      container.scrollTop = top - 9
+  }, [playing, shot.index])
   function seek(f) {
     player.current.pause()
     player.current.seekTo(f)
     setFrame(f)
+  }
+  function replace(next) {
+    checkStory(next)
+    seek(0)
+    setStory(next)
+    setVoice(null)
+    nameVoice('')
+    setError('')
+    requestAnimationFrame(() => {
+      if (takes.current) takes.current.scrollTop = 0
+    })
+  }
+  function move(delta) {
+    const reordered = story.shots.slice()
+    const to = shot.index + delta
+    const [item] = reordered.splice(shot.index, 1)
+    reordered.splice(to, 0, item)
+    const next = { ...story, shots: reordered }
+    const target = timeline(next).shots[to]
+    update({ shots: reordered })
+    requestAnimationFrame(() => seek(Math.floor((target.start + target.end) / 2)))
+  }
+  async function readVoice(event) {
+    try {
+      const file = event.target.files[0]
+      if (!file) return
+      player.current.pause()
+      const ctx = new OfflineAudioContext(1, rate, rate)
+      const decoded = await ctx.decodeAudioData(await file.arrayBuffer())
+      const mono = new Float32Array(decoded.length)
+      for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
+        const audio = decoded.getChannelData(channel)
+        for (let i = 0; i < mono.length; i++) mono[i] += audio[i] / decoded.numberOfChannels
+      }
+      setVoice(mono)
+      nameVoice(file.name)
+      update({ silent: false })
+      setError('')
+    } catch (e) {
+      setError('请导入可解码的旁白。' + e.message)
+    } finally {
+      event.target.value = ''
+    }
   }
   function update(patch) {
     player.current.pause()
@@ -109,9 +186,7 @@ function Studio() {
       const selected = event.target.files[0]
       if (!selected) return
       const next = checkStory(JSON.parse(await selected.text()))
-      seek(0)
-      setStory(next)
-      setError('')
+      replace(next)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -125,7 +200,7 @@ function Studio() {
     abort.current = new AbortController()
     try {
       const { encode } = await import('./browser-export.js')
-      const blob = await encode(story, setProgress, abort.current.signal)
+      const blob = await encode(story, setProgress, abort.current.signal, voice)
       download(story.title + '.mp4', blob)
     } catch (e) {
       if (e.name !== 'AbortError') setError(e.message)
@@ -145,6 +220,23 @@ function Studio() {
           灯岛 <span>STORY STUDIO</span>
         </div>
         <div className="actions">
+          <button
+            disabled={busy}
+            onClick={() => {
+              player.current.pause()
+              write(true)
+            }}
+          >
+            写剧本
+          </button>
+          <button
+            disabled={busy}
+            onClick={() =>
+              download(story.title + '.srt', new Blob([captions(story)], { type: 'application/x-subrip' }))
+            }
+          >
+            字幕 SRT
+          </button>
           <input ref={file} hidden type="file" accept=".json" onChange={load} aria-label="选择分镜 JSON" />
           <button onClick={() => file.current.click()} disabled={busy}>
             导入分镜
@@ -172,6 +264,24 @@ function Studio() {
         </div>
       </header>
       {error && <p role="alert">{error}</p>}
+      {writing && <Screenplay close={() => write(false)} apply={replace} />}
+      <div className="templates">
+        <b>示例</b>
+        <button disabled={busy} onClick={() => replace(original)}>
+          借一颗星
+        </button>
+        <button disabled={busy} onClick={() => replace(spring)}>
+          春天的回执
+        </button>
+        <button
+          disabled={busy}
+          onClick={() =>
+            replace(storyboard('# 新故事\n@主角 白兔\n空场 | 4 | 中景 | 主角 挥手 | 静音 | 你好，世界。'))
+          }
+        >
+          空白舞台
+        </button>
+      </div>
       <main>
         <section className="movie">
           <div ref={video} className="screen">
@@ -229,23 +339,56 @@ function Studio() {
             </button>
           </div>
           <fieldset disabled={busy}>
-            <div className="scene-colors">
+            {!story.cast && (
+              <div className="scene-colors">
+                <label>
+                  场景
+                  <select value={story.palette} onChange={(e) => update({ palette: e.target.value })}>
+                    {Object.entries(palettes).map(([k, p]) => (
+                      <option key={k} value={k}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  外套
+                  <input type="color" value={story.coat} onChange={(e) => update({ coat: e.target.value })} />
+                </label>
+              </div>
+            )}
+            <div className="sound-row">
+              <input
+                hidden
+                type="file"
+                accept="audio/*"
+                ref={voiceInput}
+                aria-label="旁白文件"
+                onChange={readVoice}
+              />
+              <button onClick={() => voiceInput.current.click()}>{voice ? '换旁白' : '导入旁白'}</button>
+              {voice && (
+                <button
+                  onClick={() => {
+                    player.current.pause()
+                    setVoice(null)
+                    nameVoice('')
+                  }}
+                >
+                  移除旁白
+                </button>
+              )}
               <label>
-                场景
-                <select value={story.palette} onChange={(e) => update({ palette: e.target.value })}>
-                  {Object.entries(palettes).map(([k, p]) => (
-                    <option key={k} value={k}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                <input
+                  type="checkbox"
+                  checked={!!story.silent}
+                  onChange={(e) => update({ silent: e.target.checked })}
+                />
+                静音
               </label>
-              <label>
-                外套
-                <input type="color" value={story.coat} onChange={(e) => update({ coat: e.target.value })} />
-              </label>
+              {voice && <small>{voiceName}</small>}
             </div>
-            <div className="takes">
+            <div ref={takes} className={'takes ' + (story.cast ? 'long-list' : '')} data-lenis-prevent>
               {shots.map((s) => (
                 <button
                   key={s.index}
@@ -265,6 +408,12 @@ function Studio() {
                 <button className="review" onClick={() => video.current.scrollIntoView({ block: 'center' })}>
                   回看
                 </button>
+                <button onClick={() => move(-1)} disabled={shot.index === 0}>
+                  上移
+                </button>
+                <button onClick={() => move(1)} disabled={shot.index === shots.length - 1}>
+                  下移
+                </button>
                 <button onClick={duplicate} disabled={shots.length >= 60}>
                   复制
                 </button>
@@ -283,24 +432,40 @@ function Studio() {
                 />
               </label>
               <div className="fields">
-                <label>
-                  动作
-                  <select value={shot.action} onChange={(e) => edit({ action: e.target.value })}>
-                    {Object.entries(actions).map(([k, name]) => (
-                      <option key={k} value={k}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                {!story.cast && (
+                  <label>
+                    动作
+                    <select value={shot.action} onChange={(e) => edit({ action: e.target.value })}>
+                      {Object.entries(actions).map(([k, name]) => (
+                        <option key={k} value={k}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label>
                   时长
                   <Seconds value={shot.seconds} onCommit={(seconds) => edit({ seconds })} />秒
                 </label>
               </div>
+              {story.cast ? (
+                <Director story={story} shot={shot} edit={edit} update={update} />
+              ) : (
+                <details className="director">
+                  <summary>摄影参数</summary>
+                  <LensEditor shot={shot} edit={edit} />
+                </details>
+              )}
             </AnimatedContent>
           </fieldset>
-          <p className="caption">本机生成 · 540 × 960 · 静音短片</p>
+          <p className="caption">
+            本机生成 · 540 × 960 ·{' '}
+            {story.silent || (!voice && !story.shots.some((s) => s.sound && s.sound !== 'none'))
+              ? '静音短片'
+              : '含音轨'}
+            {voice ? ' · JSON 不含旁白文件' : ''}
+          </p>
         </section>
       </main>
     </>

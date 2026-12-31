@@ -19,6 +19,7 @@ from types import SimpleNamespace
 from clip import captions, check_plan, copy_for, export, inspect, load_cues, section, source_file
 from styles import PROFILES, read_style, validate
 from batch import batch
+from calendar_view import CalendarView
 from highlights import Cue, choose, translate
 
 BG, PANEL, INK, MUTED = "#10161b", "#1b242b", "#edf3f6", "#a6bac5"
@@ -73,7 +74,8 @@ def analyze(video, info, subtitles, length, count, settings):
     if settings["translate"] and not model:
         raise ValueError("要翻译字幕，请填写模型名称。")
     clips = choose(video, info, cues, length, count, settings["keywords"].split(), model,
-                   window=window, vision=settings["vision"] or None)
+                   window=window, vision=settings["vision"] or None, query=settings["find"] or None,
+                   reference=settings["reference"] or None)
     copy_for(clips, cues)
     if settings["translate"]:
         cues = translate(cues, model, settings["translate"])
@@ -135,7 +137,7 @@ class Studio:
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.sample_dir = tempfile.TemporaryDirectory()
-        self.video = self.result = self.subtitles = None
+        self.video = self.result = self.subtitles = self.last_batch = None
         self.takes, self.cues, self.frames = [], [], deque()
         self.index, self.cursor, self.drag = 0, 0., None
         self.busy = self.playing = self.closing = False
@@ -143,7 +145,7 @@ class Studio:
         self.length, self.count = tk.StringVar(value="15"), tk.StringVar(value="3")
         self.start, self.end = tk.StringVar(), tk.StringVar()
         self.keep, self.portrait = tk.BooleanVar(), tk.BooleanVar()
-        self.settings = dict(start="", end="", keywords="", model="", asr="", vision="", translate="",
+        self.settings = dict(start="", end="", keywords="", find="", reference="", model="", asr="", vision="", translate="",
                              layout="original", style="", follow="")
         self.imported_style = None
         self.listen, self.audio = tk.BooleanVar(), None
@@ -197,6 +199,7 @@ class Studio:
         self.options_btn = button(header, "剪辑设置", self.options)
         self.link_btn = button(header, "链接录制", self.link)
         self.batch_btn = button(header, "批量", self.batch)
+        self.schedule_btn = button(header, "排期", self.schedule)
         self.load_btn = button(header, "读工程", self.read_session)
         self.store_btn = button(header, "存工程", self.save_session)
         self.filename = label(header, "还没有选择视频", MUTED, width=1)
@@ -298,7 +301,7 @@ class Studio:
         has_source, selected = bool(self.video), bool(self.takes)
         groups = [
             (True, [self.pick_btn, self.demo_btn, self.seconds, self.limit,
-                    self.options_btn, self.link_btn, self.batch_btn]),
+                    self.options_btn, self.link_btn, self.batch_btn, self.schedule_btn]),
             (has_source, [self.load_btn, self.insert_btn]),
             (has_source and self.info["audio"] and shutil.which("ffplay"), [self.listen_btn]),
             (selected, [self.store_btn, self.split_btn, self.edit_btn, self.delete_btn]),
@@ -415,6 +418,14 @@ class Studio:
             else:
                 widget = tk.Entry(window, width=38, bg=PANEL, fg=INK, insertbackground=INK, textvariable=value)
             widget.grid(row=i, column=1, pady=4, sticky="ew")
+            if key == "reference":
+                def choose_reference():
+                    path = filedialog.askopenfilename(parent=window, title="选择画面参考图",
+                                                      filetypes=[("图片", "*.jpg *.jpeg *.png *.webp")])
+                    if path:
+                        values["reference"].set(path)
+                        values["find"].set("")
+                ttk.Button(window, text="选图", command=choose_reference).grid(row=i, column=2, padx=5)
         if note:
             tk.Label(window, text=note, bg=BG, fg=MUTED, wraplength=440, justify="left").grid(
                 row=len(fields), columnspan=2, pady=10)
@@ -435,6 +446,7 @@ class Studio:
     def options(self):
         labels = {
             "start": "分析起点（秒）", "end": "分析终点（秒）", "keywords": "关键词（空格分隔）",
+            "find": "本机找画面", "reference": "或用参考图片",
             "model": "字幕模型", "vision": "看图模型", "asr": "语音识别模型", "translate": "译文语言",
             "layout": "画幅", "follow": "构图跟踪", "style": "烧录样式",
         }
@@ -447,6 +459,8 @@ class Studio:
             fields = [(k, label, "portrait" if k=="layout" else v, *choices) for k,label,v,*choices in fields]
 
         def submit(data):
+            if data["find"] and data["reference"]:
+                raise ValueError("本地检索请在画面描述与参考图片中选择一种。")
             if self.video:
                 section(self.info, float(data["start"]) if data["start"] else None,
                         float(data["end"]) if data["end"] else None)
@@ -457,7 +471,7 @@ class Studio:
             self.imported_style = None
             self.status.set("设置已更新。更改了分析参数时，请重新分析。")
 
-        self.dialog("剪辑设置", fields, submit, "留空即使用本地规则。填写字幕或看图模型后，分析时会把字幕或抽样画面发往已配置的模型地址。"
+        self.dialog("剪辑设置", fields, submit, "本机找画面需提前准备 CLIP，建议使用英文短语。填写字幕或看图模型后，分析时会把字幕或抽样画面发往已配置的模型地址。"
                     "外部字幕优先于语音识别。画幅可选原画、竖屏、方形、上下分屏。跟踪可选运动或最大人脸。")
 
     def link(self):
@@ -492,10 +506,24 @@ class Studio:
         destination = source / "拾光批量输出"
 
         def ready(rows):
+            self.last_batch = destination
             done = sum(r["status"] == "ready" for r in rows)
             self.status.set(f"已完成 {done} / {len(rows)} 个任务。详见「拾光批量输出」中的 queue.json。")
 
         self.job("正在逐个处理录像…", lambda: batch(source, destination), ready)
+
+    def schedule(self):
+        options = {"parent": self.root, "title": "选择批量输出或命令行成片目录"}
+        if self.last_batch:
+            options["initialdir"] = str(self.last_batch)
+        selected = filedialog.askdirectory(**options)
+        if not selected:
+            return
+        try:
+            self.stop()
+            self.calendar = CalendarView(self.root, Path(selected), self.open)
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+            messagebox.showerror("读取排期失败", str(exc), parent=self.root)
 
     def insert(self):
         if len(self.takes) >= 100:
@@ -650,7 +678,10 @@ class Studio:
             self.start.set(display(self.current.start))
             self.end.set(display(self.current.end))
             excerpt = " ".join(c.text for c in self.cues if c.start < self.current.end and c.end > self.current.start)
-            self.detail.configure(text=excerpt[:23] or f"第 {self.index + 1} 段，时长 {self.current.end - self.current.start:.2f} 秒")
+            similarity = self.current.original.get("signals", {}).get("clip_similarity")
+            note = f"本地视觉相似度 {similarity:.3f}" if similarity is not None else (
+                f"第 {self.index + 1} 段，时长 {self.current.end - self.current.start:.2f} 秒")
+            self.detail.configure(text=note if similarity is not None else excerpt[:23] or note)
             kept = [t.end - t.start for t in self.takes if t.keep]
             self.summary.configure(text=f"保留 {len(kept)} / {len(self.takes)} 段   ·   {sum(kept):.1f} 秒")
         else:

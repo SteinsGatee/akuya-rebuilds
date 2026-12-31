@@ -1,5 +1,6 @@
 """Check that both indexes lead to twenty usable project folders."""
 
+import base64
 import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -30,7 +31,17 @@ for doc in docs:
 with ZipFile(ROOT / "examples/try-it.zip") as archive:
     assert archive.testzip() is None
     names = archive.namelist()
-    assert len([n for n in names if n.endswith(".html")]) == 104
+    cad = archive.read("05-Cutplane.html")
+    modules = re.findall(rb"base64,(AGFzbQ[A-Za-z0-9+/=]+)", cad)
+    assert len(modules) == 1, "Expected the embedded CAD kernel"
+    binary = base64.b64decode(modules[0], validate=True)
+    assert binary.startswith(b"\0asm")
+    assert not re.search(
+        rb"(/Users/|/private/var/|[A-Za-z]:[\\/]Users[\\/]|/home/[^/]+/\.cargo/)", binary
+    ), "Build path in embedded WASM"
+    terms = archive.read("THIRD-PARTY.txt")
+    assert b"crates.io/crates/i_overlay/" in terms and b"crates.io/crates/earcutr/" in terms
+    assert len([n for n in names if n.endswith(".html")]) == 105
     assert len([n for n in names if n.startswith("games/")]) == 100
 print(
     f"{len(projects)} projects, {len(docs)} guides, {count} local links and the offline archive verified"

@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useRef } from 'react'
+import { FlightQuickEdit } from './FlightEditor.jsx'
+import React, { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { arcade, brief, limits, modes, preset, remix, themes, validate } from './design.js'
 import { playable } from './portable.js'
@@ -36,7 +37,7 @@ function Icon({ id }) {
 
 function Title({ title, change }) {
   const [value, setValue] = useState(title)
-  useEffect(() => setValue(title), [title])
+  useLayoutEffect(() => setValue(title), [title])
   return (
     <input
       aria-label="游戏名"
@@ -57,7 +58,7 @@ function Title({ title, change }) {
 function Range({ label, field, spec, change, unit }) {
   const [min, max] = limits[field]
   const [draft, setDraft] = useState(spec[field])
-  useEffect(() => setDraft(spec[field]), [spec])
+  useLayoutEffect(() => setDraft(spec[field]), [spec, field])
   const commit = (value) => {
     if (value !== spec[field] && !change({ [field]: value })) setDraft(spec[field])
   }
@@ -326,25 +327,29 @@ function App() {
               游戏名
               <Title title={spec.title} change={update} />
             </label>
-            <div className="palette">
-              {Object.entries(themes).map(([id, t]) => (
-                <button key={id} aria-pressed={spec.theme === id} onClick={() => update({ theme: id })}>
-                  <i
-                    style={{
-                      background:
-                        'linear-gradient(120deg,' +
-                        t.sky +
-                        ' 0 33%,' +
-                        t.sky2 +
-                        ' 33% 66%,' +
-                        t.accent +
-                        ' 66%)',
-                    }}
-                  />
-                  {t.name}
-                </button>
-              ))}
-            </div>
+            {spec.mode === 'channel' ? (
+              <FlightQuickEdit spec={spec} update={update} open={() => show('flight')} />
+            ) : (
+              <div className="palette">
+                {Object.entries(themes).map(([id, t]) => (
+                  <button key={id} aria-pressed={spec.theme === id} onClick={() => update({ theme: id })}>
+                    <i
+                      style={{
+                        background:
+                          'linear-gradient(120deg,' +
+                          t.sky +
+                          ' 0 33%,' +
+                          t.sky2 +
+                          ' 33% 66%,' +
+                          t.accent +
+                          ' 66%)',
+                      }}
+                    />
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+            )}
             {arcade(spec.mode) && (
               <>
                 <Range label="通关目标" field="goal" unit=" 分" spec={spec} change={update} />
@@ -365,7 +370,7 @@ function App() {
       </main>
       {panel && (
         <ProjectPanel
-          initial={panel === 'library' ? 5 : 0}
+          initial={panel === 'library' ? 5 : panel === 'flight' ? 1 : 0}
           spec={spec}
           apply={apply}
           engine={engine}

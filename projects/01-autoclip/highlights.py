@@ -293,7 +293,8 @@ def strength(samples, size):
     return [.55 * (sums[i + size] - sums[i]) / size + .45 * p for i, p in enumerate(peaks(samples, size))]
 
 
-def choose(video, info, cues, length, count, keywords, model, *, window=None, vision=None):
+def choose(video, info, cues, length, count, keywords, model, *, window=None, vision=None,
+           query=None, reference=None):
     begin, end = window or (0., info["duration"])
     n = math.ceil((end - begin) * 2)
     size = min(length * 2, n)
@@ -308,6 +309,12 @@ def choose(video, info, cues, length, count, keywords, model, *, window=None, vi
     ranks = score_with_model(local_cues, model) if model else None
     words, inside = transcript_features(local_cues, n, keywords, ranks)
     vision_ranks = strength(visual_scores(video, vision, (begin, end), size), size) if vision else None
+
+    if query or reference:
+        from semantic import match, normalize as relative
+        cosines, sample_seconds = match(video, begin, end, query, reference)
+        semantic = strength(relative(cosines), size)
+        sums = list(accumulate(cosines, initial=0.))
 
     # Prefix sums and a monotonic queue make scoring independent of requested clip length.
     mass = list(accumulate(visual, initial=0.))
@@ -324,6 +331,10 @@ def choose(video, info, cues, length, count, keywords, model, *, window=None, vi
         if vision:
             signals["vision"] = round(vision_ranks[i], 3)
             score = .6 * score + .4 * vision_ranks[i]
+        if query or reference:
+            signals["clip_similarity"] = round((sums[j]-sums[i])/size, 5)
+            signals["clip_step_seconds"] = sample_seconds
+            score = .87 * semantic[i] + .13 * score
         weight = mass[j] - mass[i]
         spans.append({
             "start": max(begin, min(begin+i/2, end-size/2)), "end": min(begin+j/2, end),

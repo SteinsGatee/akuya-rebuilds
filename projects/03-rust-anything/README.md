@@ -1,6 +1,6 @@
 # Ferry · 逐模块迁移到 Rust
 
-把有类型标注的 Python 业务模块编译成 Rust 动态库，让现有调用方逐个切换，发现差异可以切回。另有五种语言的整数函数移植和任意命令行程序的回放。灵感来自 [Rust Anything](https://github.com/erkamyaman/rust-anything)。本项目的解析器、代码生成和回放均为独立实现。
+把有类型标注的 Python 业务模块编译成 Rust 动态库，让现有调用方逐个切换，发现差异可以切回。另有十二种语言的整数函数移植和任意命令行程序的回放。灵感来自 [Rust Anything](https://github.com/erkamyaman/rust-anything)。本项目的解析器、代码生成和回放均为独立实现。
 
 ## 先切换一家小店的结账模块
 
@@ -30,9 +30,27 @@ python3 ferry.py disable trial-shop/ferry.toml --only checkout
 
 适用范围为带标注的同步纯函数。支持 `int`、`float`、`bool`、`str`、`list[T]` 和 `dict[str, T]`，包括嵌套、部分列表推导式、循环、字符串操作、条件和显式异常。Python 大整数、动态对象、原地修改、外部副作用和字典顺序没有完整映射。请先在项目副本里验证边界样本。Rust 与 Python 的默认浮点或 Unicode 行为差异会显示在比较中。
 
-## 五语言整数函数
+## 迁移前先跑真实调用方
 
-需要 Python 3.11 以上和 `rustc`。运行全部例子还需要 Node.js 24、Go 和 `cc`。无 Python 包依赖。以下命令在本项目目录执行。只录制和回放可信的本地程序，它们会以当前用户的权限真实运行。
+在刚才的 `trial-shop` 上执行。`profile` 只需要已有的 Python 项目，首次运行可在生成 Rust 前进行。`worth-it` 会先执行完整性检查，再在两个独立的临时副本里交错启动两个版本。不会改变原工程的切换状态。
+
+```sh
+python3 ferry.py profile trial-shop/ferry.toml --only checkout
+python3 ferry.py worth-it trial-shop/ferry.toml --only checkout
+python3 ferry.py bench trial-shop/ferry.toml --only checkout
+python3 ferry.py report trial-shop/ferry.toml --only checkout
+```
+
+[示例工作负载](examples/shop/workload.py) 处理 2,000 笔订单，调用标签归一化、结算、均值和物流规则。把自己项目的 Python 入口及参数写进 [配置](examples/shop/ferry.toml) 的 `[workload]`。需要它能在项目副本中运行，且每次输出稳定。不要让它接触生产数据，复制目录不会隔离外部资源。
+
+- `profile` 给出调用热点、函数自身时间、含子调用的时间和选中模块的占比。若 A 调用 B，两个函数同时入选，嵌套部分只计一次。当前采集器面向 Python 主线程，模型估计会受采集开销影响。
+- `worth-it` 启动两组各五次独立进程，计入加载和跨语言转换。退出状态、标准输出、错误流有差异时拒绝给出切换建议。表格和原始计时分别写到 `.ferry/checkout/REPORT.md` 与 `workload.json`。未覆盖的副作用须另行检查。
+- 若目标占比为 p，只消除这一部分执行时间的理想加速上限是 `1 / (1 - p)`。例如占 50%，最多加速到 2 倍。`runs_per_day`、`worker_hour_cost` 和 `port_cost` 都是本地估算输入，示例采用假设值。报告分别给出理论时间与成本节省上限、实测净节省和按实测收益计算的回本次数。两组计时重叠时先增加工作量再判断。
+- `bench` 另测 1、4、16、64 个输入的平均单项开销，分别比较 Python、Rust 逐次调用和批量调用。`enable` 后可用 `receipts.code.batch([["paper_1"],["paper_2"]])` 一次穿过语言边界，输入为位置参数行。任意一行出错时整批抛出首个异常。
+
+## 五种基础语言的整数函数
+
+需要 Python 3.11 以上和 `rustc`。运行这组例子还需要 Node.js 24、Go 和 `cc`。无 Python 包依赖。以下命令在本项目目录执行。只录制和回放可信的本地程序，它们会以当前用户的权限真实运行。
 
 ```sh
 python3 ferry.py scan examples
@@ -49,6 +67,32 @@ sh test.sh
 | 装箱 | [Go](examples/batch.go) | [Rust](examples/batch.rs) | 整除、多一箱、空容量 |
 | 余件 | [C](examples/pack.c) | [Rust](examples/pack.rs) | 负余数、零容量 |
 | 运费 | [JavaScript](examples/freight.js) | [Rust](examples/freight.rs) | 首重、不同区域 |
+
+## 再用七种源语言做三路对照
+
+[第二组清单](examples/languages/ports.toml) 覆盖下表。运行 `python3 verify_languages.py` 会要求全部七种运行时，任意工具缺失都会报错。若只调试其中一种，可运行 `python3 verify_languages.py swift` 或给出多个语言标识。
+
+| 语言标识 | 需要的命令 | 示例支持的输入 |
+| --- | --- | --- |
+| ruby | ruby | [普通方法](examples/languages/boxes.rb)，提前返回、隐式尾表达式、负数整除和取余 |
+| java | javac、java | [静态方法](examples/languages/Allowance.java)，包和类、long、final、Math |
+| csharp | dotnet SDK 或 pwsh 的 Add-Type | [静态方法](examples/languages/Pack.cs)，块与表达式体、Math |
+| php | php 8 | [函数](examples/languages/bonus.php)，整型标注、三元式、intdiv |
+| kotlin | kotlinc、java | [顶层函数](examples/languages/Deduction.kt)，val、表达式体和 if 表达式 |
+| powershell | pwsh | [函数](examples/languages/Credit.ps1)，param、比较与布尔操作、带短横线的名称 |
+| swift | swiftc | [全局函数](examples/languages/Pick.swift)，外部参数名、guard 和局部常量 |
+
+每种先跑 5 个场景，再跑 49 组边界组合。原程序通过本语言的工具执行，Rust 分别编译成命令行程序和具有 C ABI 的动态库，对照三个结果，共 378 组。也可分步运行 `python3 ferry.py record examples/languages/ports.toml --only ruby` 和 `python3 ferry.py check examples/languages/ports.toml --only ruby`。
+
+### 让其他程序实际调用移植函数
+
+```sh
+python3 ferry.py bind examples/languages/Pick.swift pick pick-lib
+cc -std=c11 -Ipick-lib examples/languages/use_binding.c -Lpick-lib -lferry -Wl,-rpath,"$PWD/pick-lib" -o pick-lib/caller
+(cd pick-lib && ./caller)
+```
+
+[C 调用方](examples/languages/use_binding.c) 会打印 3，即 13 件物品按每盒 6 件装，需要 3 盒。`bind` 生成可编辑的 port.rs、ferry.h、动态库和 binding.json。每个函数接受 i64 参数数组、长度和输出指针，状态 0 表示成功，1 表示参数无效，2 表示整数运算失败。PowerShell 名称中的连字符转为下划线。完整脚本、依赖外部状态的类和未覆盖的语法请用下方命令回放。自动改接与回滚目前只面向带标注的 Python 单元。
 
 ## 只迁移一个函数
 
@@ -68,7 +112,7 @@ python3 ferry.py check trial/trip.toml --only order
 
 ## 支持哪些源代码
 
-自动生成面向单文件、无外部依赖、无副作用的整数函数。Python 用标准 AST，另四种语言用小型表达式解析器。支持局部变量、提前返回、条件分支、整数运算、常见比较和部分数学函数。Python 的 `//` 和 `%` 保留了负数语义，JS 和 TS 只处理普通 `function`，Go 使用 `int` 或 `int64`，C 使用常见有符号整数。函数样本按参数顺序写成二维数组。
+自动生成面向单文件、无外部依赖、无副作用的整数函数。Python 用标准 AST，其余语言用各自签名提取和共享表达式解析器。支持局部变量、提前返回、条件分支、整数运算、常见比较和部分数学函数。Python 的 `//` 和 `%` 保留了负数语义，JS 和 TS 只处理普通 `function`，Go 使用 `int` 或 `int64`，C 使用常见有符号整数。函数样本按参数顺序写成二维数组。
 
 Rust 使用 `i64`。原语言的位宽、浮点舍入、溢出和隐式类型转换不会自动复刻。样本应位于两边都能表达的范围内。函数不能带 `main` 或额外标准输出。扫描会列出能识别的函数，字符串、异步、宏、循环、复杂对象或外部调用适合手写迁移并用下方的命令模式验证。通过样本只代表这些输入一致。
 
@@ -91,4 +135,4 @@ scenarios = [
 
 ## 对照原版与验证
 
-按 [2026-12-31 的上游说明](https://github.com/erkamyaman/rust-anything/blob/288cd5c2c8cfd3a8fd5883c06e43d41e0bf09e4e/README.md) 补了工程桥接、录制、原实现变化检查、额外输入对照、双跑、切换回滚和计时。`sh test.sh` 会实际编译两个动态库，跑 15 个业务样本和 38 个新输入，验证两个模块分别启停、回滚后原文件逐字节一致、错误候选被拒绝和旧代码变化被发现。还保留了上面的五语言回放。完整应用的 HTTP 录制代理、更多语言的原生绑定、系统级沙箱和自动调用模型不在这套实现里。
+按 [2026-12-31 的上游说明](https://github.com/erkamyaman/rust-anything/blob/288cd5c2c8cfd3a8fd5883c06e43d41e0bf09e4e/README.md) 补了工程桥接、录制、原实现变化检查、额外输入对照、双跑、切换回滚和计时。`sh test.sh` 会实际编译两个动态库，跑 15 个业务样本和 38 个新输入，验证两个模块分别启停、回滚后原文件逐字节一致、错误候选被拒绝和旧代码变化被发现。另测五种基础语言、七种新增语法的 Rust 编译及动态库调用、C 调用方、负载采样、批处理与投入估算。新增七门语言的原运行时验证由 `python3 verify_languages.py` 单独完成。完整应用的 HTTP 录制代理、系统级沙箱和自动调用模型不在这套实现里。

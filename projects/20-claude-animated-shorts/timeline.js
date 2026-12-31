@@ -1,3 +1,4 @@
+import { validateScript } from './script.js'
 export const palettes = {
   dusk: {
     name: '暮蓝',
@@ -47,9 +48,10 @@ export function checkStory(story) {
     throw new Error('片名须为 1–60 个字')
   const { fps, palette, coat, shots } = story
   if (!Number.isInteger(fps) || fps < 8 || fps > 60) throw new Error('帧率须为 8–60 的整数')
-  if (!Object.hasOwn(palettes, palette) || !/^#[\da-f]{6}$/i.test(coat))
+  if (!story.cast && (!Object.hasOwn(palettes, palette) || !/^#[\da-f]{6}$/i.test(coat)))
     throw new Error('请检查色调和外套颜色')
   if (!Array.isArray(shots) || !shots.length || shots.length > 60) throw new Error('需要 1–60 个镜头')
+  if (story.cast) validateScript(story)
   shots.forEach((s, i) => {
     if (
       !s ||
@@ -58,13 +60,14 @@ export function checkStory(story) {
       s.seconds > 60 ||
       typeof s.caption !== 'string' ||
       s.caption.length > 36 ||
-      !Object.hasOwn(actions, s.action)
+      (!story.cast && !Object.hasOwn(actions, s.action))
     )
       throw new Error('镜头 ' + (i + 1) + ' 的时长、字幕或动作无效')
     for (const c of [s.from, s.to]) {
       if (!validTuple(c, 7) || c[6] < 12 || c[6] > 100 || c.some((x) => Math.abs(x) > 100))
         throw new Error('镜头 ' + (i + 1) + ' 需要七个相机参数，视角为 12–100 度')
     }
+    if (story.cast) return
     for (const path of [s.star, s.boat]) {
       if (!validTuple(path, 2) || path.some((x) => x < 0 || x > 1))
         throw new Error('星星和小船的进度须在 0–1 之间')
@@ -91,7 +94,7 @@ export function sample(story, frame) {
   const shot = shots.find((s) => s.end > frame)
   const p = (frame - shot.start) / Math.max(1, shot.end - shot.start - 1)
   const camera = shot.from.map((v, i) => mix(v, shot.to[i], smooth(p)))
-  const track = ([a, b]) => mix(a, b, p)
+  const track = ([a, b] = [0, 0]) => mix(a, b, p)
   const fade = clamp(Math.min(frame - shot.start + 1, shot.end - frame) / (story.fps * 0.16))
   return { shot, p, camera, star: track(shot.star), boat: track(shot.boat), time: frame / story.fps, fade }
 }

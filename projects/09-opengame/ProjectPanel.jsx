@@ -1,3 +1,4 @@
+import { FlightEditor } from './FlightEditor.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import { library } from './catalog.js'
 import { boards, story } from './workshop.js'
@@ -483,7 +484,12 @@ export function ProjectPanel({ spec, apply, save, engine, close, initial }) {
           feedback={feedback}
         />
       )}
-      {page === 1 && <StageEditor spec={spec} set={set} />}
+      {page === 1 &&
+        (spec.mode === 'channel' ? (
+          <FlightEditor spec={spec} save={set} />
+        ) : (
+          <StageEditor spec={spec} set={set} />
+        ))}
       {page === 2 && <SpriteEditor spec={spec} set={set} feedback={feedback} />}
       {page === 3 && <RuleEditor spec={spec} set={set} />}
       {page === 4 && <Publish spec={spec} set={set} feedback={feedback} save={save} engine={engine} />}

@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from datetime import datetime, timedelta, timezone
+import postdesk
 from pathlib import Path
 import re
 import sys
@@ -47,7 +47,7 @@ def arguments(job, base, folder, *, offline=False):
             raise ValueError(f"未知参数 {key}")
         if offline and key in {"model", "capture", "vision", "asr", "transcribe", "copy", "translate"}:
             raise ValueError("本地工具不接入外部服务。")
-        if key in {"subs", "plan"} or (key == "style" and str(value).lower().endswith((".json", ".zip"))):
+        if key in {"subs", "plan", "reference"} or (key == "style" and str(value).lower().endswith((".json", ".zip"))):
             value = local(base, value)
         if key == "keyword" and (not isinstance(value, list) or not all(isinstance(v, str) for v in value)):
             raise ValueError("keyword 须为字符串数组。")
@@ -57,28 +57,6 @@ def arguments(job, base, folder, *, offline=False):
                 raise ValueError("仅允许内置样式或工作目录内的样式文件。")
         setattr(args, key, value)
     return args
-
-
-def utc(value):
-    return value.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-
-
-def escape(text):
-    return text.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;").replace("\r", "").replace("\n", "\\n")
-
-
-def calendar(rows):
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Akuya//Clip Desk//CN"]
-    for row in rows:
-        if row["status"] != "ready" or not row.get("post_at"):
-            continue
-        moment = datetime.fromisoformat(row["post_at"].replace("Z", "+00:00"))
-        lines.extend([
-            "BEGIN:VEVENT", f"UID:{row['id']}-{utc(moment)}@clip.local", "DTSTAMP:"+utc(datetime.now(timezone.utc)),
-            "DTSTART:"+utc(moment), "DTEND:"+utc(moment+timedelta(minutes=15)),
-            "SUMMARY:"+escape(row["title"]), "DESCRIPTION:"+row["id"]+"/reel.mp4", "END:VEVENT",
-        ])
-    return "\r\n".join(lines + ["END:VCALENDAR", ""])
 
 
 def batch(source, out, resume=False):
@@ -105,9 +83,7 @@ def batch(source, out, resume=False):
         row = {"id": name}
         try:
             if "post_at" in entry:
-                when = datetime.fromisoformat(entry["post_at"].replace("Z", "+00:00"))
-                if when.tzinfo is None:
-                    raise ValueError("排期请填写带时区的时间。")
+                postdesk.when(entry["post_at"])
                 row["post_at"] = entry["post_at"]
             target = out / name
             timeline = target / "timeline.json"
@@ -126,7 +102,7 @@ def batch(source, out, resume=False):
         temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
         temp.replace(index)
         print(json.dumps(row, ensure_ascii=False), flush=True)
-    (out / "calendar.ics").write_bytes(calendar(rows).encode("utf-8"))
+    postdesk.save(out, postdesk.load(out))
     return rows
 
 

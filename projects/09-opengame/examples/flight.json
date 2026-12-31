@@ -1,0 +1,26 @@
+{
+  "mode": "channel",
+  "title": "云顶快线",
+  "theme": "violet",
+  "goal": 7,
+  "flight": {
+    "scene": "dawn",
+    "paint": "#dc3e35",
+    "altitudes": [
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      1
+    ],
+    "camera": "follow",
+    "fov": 61,
+    "radius": 1.48
+  },
+  "lives": 3,
+  "seconds": 50,
+  "speed": 100,
+  "seed": 37
+}

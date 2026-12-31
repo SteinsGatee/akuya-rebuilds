@@ -98,3 +98,22 @@ node cabinet.mjs parallel examples/parallel.json
 ## 本轮对照和验证
 
 对照 [2026-12-24 的上游介绍](https://github.com/citrolabs/ego-lite/blob/98d33c9de9d3a3d5dcfe1fe9cea64c8cf0feb29f/README.md)，本轮加入并行空间、可见逐步确认、嵌套页面快照、定位、导航、下载、全页截图与批量 MCP 操作。使用 [Playwright 的页面框架](https://playwright.dev/docs/frames) 和 [下载事件](https://playwright.dev/docs/downloads)。运行 `sh test.sh` 会在独立临时主目录测试两个同时运行的浏览器、两层 iframe、文件实际内容、拒绝越界文件名、遮挡和禁用字段，以及原有的重启持久化。真实登录需要用户在专用窗口手动完成。这里基于已安装的 Chrome，没有定制浏览器内核、普通浏览器的私人会话导入或人机验证绕过功能。
+
+## 直接从 JavaScript 调用
+
+在本机示例站已启动、`shop` 空间已授权的前提下，运行 `node examples/receipt.mjs`。这个[完整脚本](examples/receipt.mjs)用真实函数依次填表、提交、在另一个标签核对已保存的值，最后保存 CSV 和整页 PNG。
+
+```js
+import { withSpace } from './api.mjs';
+
+const confirmation = await withSpace('shop', async browser => {
+  const page = await browser.open('http://127.0.0.1:4319/');
+  await page.fill({ label: '收货城市' }, '杭州');
+  await page.select({ role: 'combobox', name: '送达时段' }, '下午');
+  await page.click({ role: 'button', name: '记住偏好' });
+  return (await page.waitFor({ text: '杭州 · 下午' })).text;
+});
+console.log(confirmation);
+```
+
+[api.mjs](api.mjs) 只接收本地可信程序传入的函数。`browser.tabs()` 列出当前标签，`browser.tab(id)` 取回已有页面，`browser.run(steps)` 可复用声明式流程。`page.read()` 返回含子页面的快照。每次操作都重新定位目标，`page.screenshot()` 返回 PNG 字节，`page.capture(filename, true)` 保存全页截图。任务成功或异常退出后都会关闭专用浏览器。接口仅提供上述已声明的操作，不向 MCP 开放任意 JS 字符串执行。仍需在独立空间的可见窗口里手动登录。`sh test.sh` 还会验证函数式入口的跨标签保留、越界访问拒绝、异常清理和后续重新打开。

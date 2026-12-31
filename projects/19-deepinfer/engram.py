@@ -65,6 +65,11 @@ class Memory:
         factors, lengths, offsets = self.tables[layer]
         current = np.full(self.depth, self.pad, dtype=np.int64)
         recent = min(position + 1, self.depth)
-        current[:recent] = self.mapping[tokens[(position - np.arange(recent)) % len(tokens)]]
+        # Never form a text n-gram across an image boundary.
+        for n in range(recent):
+            token = tokens[(position - n) % len(tokens)]
+            if token < 0:
+                break
+            current[n] = self.mapping[token]
         groups = np.bitwise_xor.accumulate(current * factors)[1:]
         return offsets + np.repeat(groups, len(lengths) // len(groups)) % lengths

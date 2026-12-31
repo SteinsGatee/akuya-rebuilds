@@ -118,7 +118,7 @@ class TestWorkshop(unittest.TestCase):
 
     def test_stitch_v1_image_and_v2_file_get_responses(self):
         html = "<main>Arrival</main>"
-        png = b"\\x89PNG\\r\\n\\x1a\\n"
+        png = b"\x89PNG\r\n\x1a\n"
         payload = {"files":[{"path":"screens/home/index.html","content":html},
                             {"path":"../theme.css","content":"main{color:#123}"}]}
         response = {"structuredContent":payload, "content":[

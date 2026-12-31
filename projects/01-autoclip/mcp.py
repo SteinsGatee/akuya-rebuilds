@@ -10,7 +10,7 @@ from clip import inspect, run
 from styles import PROFILES
 
 STRING = {"type": "string"}
-JOB = {"source": STRING, "output": STRING, "subs": STRING,
+JOB = {"source": STRING, "output": STRING, "subs": STRING, "find": STRING, "reference": STRING,
        "length": {"type": "integer", "minimum": 1, "maximum": 600},
        "count": {"type": "integer", "minimum": 1, "maximum": 100},
        "keyword": {"type": "array", "items": STRING},

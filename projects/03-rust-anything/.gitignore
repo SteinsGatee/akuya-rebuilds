@@ -4,3 +4,4 @@ trial/
 examples/shop/rust/
 rust/*/runtime/
 trial-shop/
+pick-lib/

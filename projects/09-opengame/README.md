@@ -4,6 +4,25 @@
 
 ![游戏工作台](examples/studio.png)
 
+## 直接玩 3D 飞行
+
+[下载《云顶快线》](examples/flight.html) 后用支持 WebGL 2 的浏览器打开。飞机、浮岛、风车和灯塔都在本机绘制。也可看 [6 秒实录](examples/flight.mp4)、[游戏配置](examples/flight.json)、[改编工作台](examples/flight-studio.png) 和 [航线编辑器](examples/flight-editor.png)。
+
+![四种飞行环境实测](examples/flight.png)
+
+- 左右键切换航道，上下键控制高度。触屏可直接点底部的六格位置，或在画面上拖动。先看上方的下一门提示，再提前转向。
+- 金色门环是当前目标，远处蓝绿色门环预告后两门。飞机切换航道需要时间，机身中心实际穿过门环平面时才判定。漏门会减一次机会，达到目标分通关。
+- 在工作台搜索「立体飞行」，选择飞行场景，点「编辑 3D 航线」。可以逐门改高低和左右位置、插入或移除门环，调整相机视角、跟拍距离、门环半径和机身颜色。点「应用航线」，返回试玩，确认后导出 HTML。
+- 关卡库中的 `channel.0` 至 `channel.3` 分别使用晨曦风车港、雪岭松林、流光夜航和碧海浮岛。四关保留在原来的 100 个开局里。
+
+```sh
+node arcade.mjs edition channel.2 > night-flight.json
+node arcade.mjs simulate night-flight.json
+node arcade.mjs export night-flight.json night-flight.html
+```
+
+`course` 中的 0、1、2 分别表示左、中、右航道。`flight.altitudes` 里的 0 和 1 分别表示低空和高空。两列均按门环顺序循环。没有填写 `course` 时，航道由种子决定。`flight.scene`、`paint`、`camera`、`fov` 和 `radius` 控制环境、涂装、跟拍距离、垂直视角和门环半径。[渲染器](flight-view.js)用 WebGL 2 的深度缓冲区、透视相机、定向光、距离雾及程序化天空。导出的 HTML 已内嵌这些代码，无需网络。
+
 ## 选一关，改成自己的游戏
 
 本目录使用 Node.js 22.12+。执行以下命令，打开终端显示的地址。
@@ -75,7 +94,7 @@ node arcade.mjs trailer harbour
 
 | 上游场景 | 本次补齐 | 当前范围 |
 | --- | --- | --- |
-| 模板和二次创作 | 8 种玩法扩到 25 种，每种 4 个可编辑开局 | 采用原创 Canvas 画面与透视投影，未提供完整 3D 编辑器 |
+| 模板和二次创作 | 8 种玩法扩到 25 种，每种 4 个可编辑开局 | 24 种 Canvas 玩法及一种原生 WebGL 2 飞行玩法，支持四套三维场景、航线和相机编辑 |
 | 创作、协作和素材 | 手绘图标、PNG 导入、关卡和剧情、规则、版本提案及 15 个工具 | 本地 MCP 与结构化模型配置，不含商业素材生成服务 |
 | 测试和宣传 | 三档输入模拟、浏览器试玩、封面和预告片 | 单人测试，预告为 6 秒实录，无音轨 |
 | 发布 | 保存作品、导出单文件、嵌入页、ZIP 和可选结局按钮 | 本地生成文件，不绑定外部平台，不代发广告，不承诺通过特定渠道审核 |
@@ -84,6 +103,6 @@ node arcade.mjs trailer harbour
 
 安装系统 Google Chrome、FFmpeg 和 ffprobe 后运行 `sh test.sh`。也可先执行 `npx playwright install chromium`，再用 `CHROME_CHANNEL=chromium sh test.sh`。设置 `ARCADE_SCREENSHOTS` 可保留实测截图。
 
-测试包括 25 种游戏的离线打开、按键和触摸通关、重玩，动作类还测了失败。浏览器中的动作关使用三分短局。100 份原始配置另以每秒 60 步的实际游戏逻辑跑到结局，完整参考操作均通关，静置均失败。[逐关分数](examples/balance.csv) 同时列出了删掉一半操作后的表现。自定义关卡与速度会改变时机，原先的输入序列可能失效。
+测试包括 25 种游戏的离线打开、按键和触摸通关、重玩，动作类还测了失败。浏览器中的动作关使用三分短局。100 份原始配置另以每秒 60 步的实际游戏逻辑跑到结局，完整参考操作均通关，静置均失败。另以触屏输入逐一通关四个完整的三维飞行开局，检查深度绘制、迟转导致的失误、键盘升高和手机改航线后的离线成品。[逐关分数](examples/balance.csv) 同时列出了删掉一半操作后的表现。自定义关卡与速度会改变时机，原先的输入序列可能失效。
 
 界面使用 React、GSAP、Lenis 和改编自 [React Bits](https://reactbits.dev/animations/animated-content) 的入场组件，见[组件许可](REACT-BITS-LICENSE.txt)。

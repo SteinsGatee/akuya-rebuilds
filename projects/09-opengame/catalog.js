@@ -263,6 +263,17 @@ export function editions(id) {
       else spec.course = data
       if (['catch', 'jump', 'orbit', 'tap', 'channel', 'glider', 'aim', 'tower', 'voyage'].includes(id))
         spec.goal = id === 'catch' ? data.filter((n) => n > 0).length : data.length
+      if (id === 'channel')
+        spec.flight = {
+          ...base.flight,
+          scene: ['alpine', 'night', 'jungle'][index],
+          paint: ['#cf3525', '#46dacb', '#f28024'][index],
+          altitudes: [
+            [0, 1, 1, 0, 1, 0, 0, 1],
+            [1, 0, 1, 0, 0, 1, 1, 0, 1],
+            [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1],
+          ][index],
+        }
       if (id === 'echo') spec.goal = data.length - 1
       if (id === 'hanoi') spec.goal = data.flat().length
       if (id === 'stack') spec.goal = data[3]

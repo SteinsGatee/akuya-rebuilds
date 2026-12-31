@@ -1,0 +1,24 @@
+.app-shell {width:min(1080px,92%);margin:0 auto;padding:clamp(24px,5vw,64px) 0 48px}
+.summary {margin:28px 0 36px}
+.swatch {display:block}
+.tint0 {background:var(--primary)}
+.tint1 {background:#157766}
+.tint2 {background:#d67a39}
+.tint3 {background:#804c7b}
+.tint4 {background:#876934}
+@media(max-width:580px){
+  .app-shell{width:91%;padding-top:22px}
+  .summary {margin:22px 0 32px}
+  .summary button{font-size:13px;padding-inline:9px}
+  .summary>div:last-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+}
+@media(max-width:600px){
+  .app-shell table :is(th,td):nth-child(n+4):not(:last-child){display:none}
+  .app-shell table :is(th,td){padding-inline:.4rem}
+  .app-shell table {font-size:13px}
+  .app-shell table button{font-size:13px}
+}
+@media(max-width:350px){
+  .app-shell table :is(th,td):nth-child(2):not(:last-child){display:none}
+  .summary>div:last-child{grid-template-columns:1fr}
+}

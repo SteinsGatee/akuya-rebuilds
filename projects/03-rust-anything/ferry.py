@@ -10,6 +10,8 @@ import sys
 import tempfile
 import tomllib
 
+from languages import EXTENSIONS, run_source
+from integer_abi import bind
 from project import COMMANDS, process_project
 from translate import Compiler, LANGS, NAME, functions, lookup, number
 
@@ -29,6 +31,8 @@ def calls(name, cases, suffix=""):
 
 def original(source, f, cases, work):
     """Build a language-specific harness from validated integer tuples."""
+    if f.lang in EXTENSIONS.values():
+        return run_source(source,f,cases,work,run)
     command = calls(f.name, cases)
     if f.lang == "python":
         harness = work / "original.py"
@@ -79,7 +83,7 @@ def candidate(rust, function, cases, work):
 def signature(module):
     if "function" in module:
         name = module["function"]
-        if not isinstance(name, str) or not re.fullmatch(NAME, name):
+        if not isinstance(name, str) or not re.fullmatch(rf"{NAME}(?:-{NAME})*", name):
             raise ValueError("函数名应为普通标识符")
         cases = module["cases"]
         if not isinstance(cases, list) or not cases or any(not isinstance(row, list) for row in cases):
@@ -104,14 +108,14 @@ def execute(root, module, inputs, replay):
     fn, cases = inputs["function"], inputs["cases"]
     with tempfile.TemporaryDirectory(prefix="ferry-") as tmp:
         if replay:
-            cmd = candidate(root / module["rust"], fn, cases, Path(tmp))
+            cmd = candidate(root / module["rust"], fn.replace("-","_"), cases, Path(tmp))
         else:
             path = root / module["source"]
             f = lookup(path, fn)
             if any(len(row) != len(f.args) for row in cases):
                 raise ValueError(f"{fn} 需要 {len(f.args)} 个参数")
             cmd = original(path, f, cases, Path(tmp))
-        lines = run(cmd, root, checked=True)["stdout"].splitlines()
+        lines = run(cmd, root, timeout=90, checked=True)["stdout"].splitlines()
         if len(lines) != len(cases) or any(not re.fullmatch(r"-?\d+", line) for line in lines):
             raise ValueError("函数输出必须是每组用例一个整数，请移除调试输出，或改用命令回放")
         values = [int(line) for line in lines]
@@ -132,7 +136,7 @@ def process(action, config, only):
     root = config.resolve().parent
     manifest = tomllib.loads(config.read_text(encoding="utf-8"))
     if "units" in manifest:
-        return process_project(action, config, manifest["units"], only)
+        return process_project(action, config, manifest["units"], only, manifest.get("workload"))
     if action not in ("record", "check", "status"):
         raise ValueError("此操作需要 [[units]] 类型的项目配置")
     modules = manifest["modules"]
@@ -212,10 +216,11 @@ def main():
     cli = argparse.ArgumentParser(description="逐模块生成 Rust、录制旧行为并回放")
     sub = cli.add_subparsers(required=True, dest="action")
     sub.add_parser("scan").add_argument("root", type=Path, default=Path("."), nargs="?")
-    port = sub.add_parser("port")
-    port.add_argument("source", type=Path)
-    port.add_argument("function")
-    port.add_argument("output", type=Path)
+    for action in ("port","bind"):
+        port = sub.add_parser(action)
+        port.add_argument("source", type=Path)
+        port.add_argument("function")
+        port.add_argument("output", type=Path)
     for name in COMMANDS:
         gate = sub.add_parser(name)
         gate.add_argument("config", type=Path)
@@ -223,6 +228,9 @@ def main():
     args = cli.parse_args()
     if args.action == "scan":
         scan(args.root)
+    elif args.action == "bind":
+        fn = lookup(args.source,args.function)
+        print(json.dumps(bind(fn,Compiler(fn).emit(),args.output),ensure_ascii=False))
     elif args.action == "port":
         code = Compiler(lookup(args.source, args.function)).emit()
         with args.output.open("x", encoding="utf-8") as output:
@@ -235,6 +243,6 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (ValueError, SyntaxError, KeyError, OSError, TypeError) as e:
+    except (ValueError, SyntaxError, KeyError, OSError, TypeError, subprocess.SubprocessError) as e:
         print(e, file=sys.stderr)
         sys.exit(2)

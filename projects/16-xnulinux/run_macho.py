@@ -12,6 +12,7 @@ from unicorn import UcError
 from unicorn.arm64_const import UC_ARM64_REG_X0, UC_ARM64_REG_NZCV
 from wsm import Image, MacProcess, Unsupported, executable
 
+CLIENT = HERE / ("client.exe" if sys.platform=="win32" else "client")
 FRAME_SIZE = 1104
 DATA = 80
 
@@ -183,7 +184,7 @@ def main():
     parser.add_argument("program", type=Path)
     parser.add_argument("arguments", nargs=argparse.REMAINDER)
     args = parser.parse_args()
-    command = [HERE / "client", *(["--device"] if args.device else []), "frames"]
+    command = [CLIENT, *(["--device"] if args.device else []), "frames"]
     try:
         binary = executable(args.program)
         image = Image(binary.read_bytes())
@@ -192,6 +193,9 @@ def main():
                 put(bridge, source, name)
             guest = Guest(image, bridge)
             code = guest.run([binary.name, *args.arguments])
+            if guest.resume_at is not None:
+                from cocoa_window import show
+                code = show(guest)
             if not code:
                 for name, dest in args.get:
                     get(bridge, name, dest)

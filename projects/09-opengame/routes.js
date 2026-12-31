@@ -199,7 +199,12 @@ export function reference(spec) {
   if (mode === 'channel' || mode === 'tower') {
     let lane = course?.[0] ?? 1
     for (const i of row) {
-      if (mode === 'channel') events.push([0.44 + 1.489 * i, 70 + 140 * lane, 294])
+      if (mode === 'channel')
+        events.push([
+          ((0.44 + 1.48 * i) * 100) / spec.speed,
+          70 + 140 * lane,
+          spec.flight.altitudes[i % spec.flight.altitudes.length] ? 501 : 548,
+        ])
       else events.push([i === 0 ? 0.1 : 0.93 + (i - 1) * 0.9167, 98, 183 + lane * 110])
       lane = course ? course[(i + 1) % course.length] : (lane + 1 + pick(2)) % 3
     }

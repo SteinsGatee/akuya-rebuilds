@@ -1,3 +1,4 @@
+import { createFlightView } from './flight-view.js'
 import { boards, story } from './workshop.js'
 import { createGameplay } from './gameplay.js'
 import { validate, modes, themes } from './design.js'
@@ -9,6 +10,8 @@ export function playable(spec, engine) {
   if (settings.accent) palette.accent = settings.accent
   const layout =
     settings.mode === 'story' ? settings.dialogue || story : settings.board || boards[settings.mode] || null
+  const aerial = settings.mode === 'channel'
+  const flight = aerial ? createFlightView.toString() : 'null'
   const data = JSON.stringify([settings, modes[settings.mode], palette, layout]).replaceAll('<', '\\u003c')
   return `<!doctype html>
 <html lang="zh-CN"><head>
@@ -53,6 +56,9 @@ body.wide main{box-shadow:0 0 100px #10132266}
  body.wide #prompt{font-size:4.1cqw}
  body.wide #how{flex-basis:100%;text-align:center;margin-bottom:4cqw}
 }
+#stage[data-renderer=webgl2] #title{text-shadow:0 .5cqw 2cqw #101326bc}
+#stage[data-renderer=webgl2] #prompt{background:#0c183cac;border-radius:4cqw;padding:2cqw 3cqw;font-size:3.45cqw}
+#stage[data-renderer=webgl2] header,#stage[data-renderer=webgl2] footer{text-shadow:0 .4cqw 1cqw #111734ee}
 </style></head>
 <body><main id="stage" data-state="ready">
 <canvas tabindex="0" width="840" height="1280" aria-label="游戏画面"></canvas>
@@ -64,6 +70,6 @@ body.wide main{box-shadow:0 0 100px #10132266}
 </main>
 <script>
 ${engine.replace('export function launch', 'function launch')}
-launch(...${data}, (${createGameplay.toString()}))
+launch(...${data}, (${createGameplay.toString()}),false,(${flight}))
 </script></body></html>`
 }

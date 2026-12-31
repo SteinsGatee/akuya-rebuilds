@@ -7,9 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event, Thread
 from uuid import uuid4
 
-from engine import Engine, Request, collect, events
+from engine import Engine, Request, collect, draft_from, events
 from model import MINI, load_model
-from schedule import NGramDraft
 
 
 class Worker:
@@ -47,27 +46,51 @@ class Worker:
 def chat_prompt(messages, model):
     if not isinstance(messages, list) or not messages:
         raise ValueError("Expected messages")
-    parts = []
+    tagged = model.c["model_type"] in ("qwen2", "deepseek_v41_text")
+    parts, images = [], []
     for index, item in enumerate(messages):
-        if not isinstance(item, dict) or not isinstance(item.get("content"), str):
-            raise ValueError("Only text messages are supported")
+        if not isinstance(item, dict):
+            raise ValueError("Expected a message object")
         role = item.get("role")
+        content = item.get("content")
+        if isinstance(content, list) and role == "user":
+            fragments = []
+            for segment in content:
+                if not isinstance(segment, dict):
+                    raise ValueError("Expected content object")
+                if segment.get("type") == "text" and isinstance(segment.get("text"), str):
+                    fragments.append(segment["text"])
+                elif segment.get("type") == "image_url":
+                    url = segment.get("image_url")
+                    if (
+                        not isinstance(url, dict)
+                        or not isinstance(url.get("url"), str)
+                        or not url["url"].startswith("data:image/")
+                    ):
+                        raise ValueError(
+                            "Expected a data:image URL, no external requests or server paths"
+                        )
+                    images.append({"url": url["url"]})
+                    fragments.append("<image>")
+                else:
+                    raise ValueError("Expected text or image_url")
+            content = "".join(fragments)
+        if not isinstance(content, str):
+            raise ValueError("Expected text or a user content array")
         if role == "system" and index == 0:
-            parts.append(item["content"])
+            parts.append(content)
             continue
         if role not in ("user", "assistant"):
             raise ValueError("Invalid role")
-        if model.c["model_type"] == "qwen2":
+        if tagged:
             tag = "<｜User｜>" if role == "user" else "<｜Assistant｜>"
             suffix = "<｜end▁of▁sentence｜>" if role == "assistant" else ""
-            parts.append(tag + item["content"] + suffix)
+            parts.append(tag + content + suffix)
         else:
-            parts.append(item["content"])
+            parts.append(content)
     if messages[-1].get("role") != "user":
         raise ValueError("Last role must be user")
-    if model.c["model_type"] == "qwen2":
-        return "".join(parts) + "<｜Assistant｜>"
-    return parts[-1]
+    return ("".join(parts) + "<｜Assistant｜>" if tagged else parts[-1]), images
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -110,13 +133,18 @@ class Handler(BaseHTTPRequestHandler):
         chat = self.path == "/v1/chat/completions"
         try:
             size = int(self.headers.get("Content-Length", 0))
-            if not 0 < size <= 256_000:
-                raise ValueError("Expected a JSON request up to 256 KB")
+            limit = 8 * 1024**2 if chat and hasattr(self.engine.model, "expand_images") else 256_000
+            if not 0 < size <= limit:
+                raise ValueError(f"Expected JSON of up to {limit} bytes")
             body = json.loads(self.rfile.read(size))
             if not isinstance(body, dict):
                 raise ValueError("Expected an object")
+            if "images" in body:
+                raise ValueError("Local image paths are CLI-only")
             if chat:
-                body["prompt"] = chat_prompt(body.pop("messages", None), self.engine.model)
+                body["prompt"], body["images"] = chat_prompt(
+                    body.pop("messages", None), self.engine.model
+                )
             if "prompt" not in body:
                 raise ValueError("Missing prompt")
             stream = body.pop("stream", False)
@@ -132,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Expected response_format.json_schema.schema")
                 body["so_args"] = {"schema_type": "json_schema", "schema": spec["schema"]}
             job = self.server.worker.submit(Request(**body))
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, OSError) as exc:
             self.reply(400, {"error": str(exc)})
             return
         meta = dict(
@@ -207,19 +235,10 @@ if __name__ == "__main__":
     p.add_argument("--chunk", type=int, default=64)
     p.add_argument("--draft-corpus", type=argparse.FileType("r", encoding="utf-8"))
     p.add_argument("--draft-weights")
+    p.add_argument("--dspark", action="store_true")
     args = p.parse_args()
     model = load_model(args.model, args.device)
-    draft = (
-        NGramDraft(model.tokenizer, args.draft_corpus.read().splitlines())
-        if args.draft_corpus
-        else None
-    )
-    if args.draft_weights:
-        if draft:
-            p.error("Use only one draft source")
-        from predictor import BlockDraft
-
-        draft = BlockDraft(args.draft_weights)
+    draft = draft_from(args, model)
     server = create_server(
         model, args.port, args.batch, cache_mb=args.cache_mb, chunk=args.chunk, draft=draft
     )

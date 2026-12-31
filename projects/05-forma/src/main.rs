@@ -1,6 +1,5 @@
-mod export;
+use cutplane::{export, solid};
 mod rpc;
-mod solid;
 use solid::Part;
 use std::io::Write;
 use std::{env, fs, path::Path};

@@ -1,0 +1,26 @@
+@import "tailwindcss" source(none);
+@source "./";
+@theme inline {
+  --color-background:var(--background);
+  --color-foreground:var(--foreground);
+  --color-primary:var(--primary);
+  --color-primary-foreground:var(--primary-foreground);
+  --color-muted:var(--muted);
+  --color-muted-foreground:var(--muted-foreground);
+  --color-border:var(--border);
+}
+:root {
+  --background:#ffffff;
+  --foreground:#142c43;
+  --primary:#143f68;
+  --primary-foreground:#ffffff;
+  --muted:#f0f5f9;
+  --muted-foreground:#475e72;
+  --border:#cbd7e0;
+  --radius:.5rem;
+  --paper:#e6ebef;
+}
+body {color:var(--foreground);background:var(--background);font-family:system-ui,sans-serif;line-height:1.5;caret-color:var(--primary);font-variant-numeric:tabular-nums;scrollbar-color:#7893a7 var(--muted)}
+::selection {background:#cde8ff;color:#122d41}
+:focus-visible {outline:3px solid var(--primary);outline-offset:3px}
+@media(prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

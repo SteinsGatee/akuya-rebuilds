@@ -1,4 +1,4 @@
-"""Portable, text-only V4.1 reference path. No vendor-specific kernels.
+"""Portable V4.1 reference path. No vendor-specific kernels.
 
 Dense projections use NumPy. Compressed vectors, per-layer sliding windows,
 two-level retrieval and hyper-connections remain explicit for inspection.
@@ -70,6 +70,7 @@ class FlashState:
     # sixteen tokens. Compressed history is shared between layer consumers.
     def __init__(self, c, capacity):
         self.capacity = capacity
+        self.image_positions = {}
         self.position = 0
         self.span = min(
             capacity,
@@ -133,6 +134,7 @@ class Flash41:
         config = json.loads((folder / "config.json").read_text())
         c = config.get("text_config", config)
         self.c = c
+        self.config = config
         self.context = c["max_position_embeddings"]
         self.bos = config["bos_token_id"]
         self.eos = {config["eos_token_id"]}
@@ -152,6 +154,7 @@ class Flash41:
         self.expert_load = np.zeros((self.layers, c["n_routed_experts"]), np.int64)
         self.retrieved = 0
         self.parallel = None
+        self.draft_head = None
         for i in range(self.layers):
             ratio = c["compress_ratios"][i]
             theta = c["compress_rope_theta"] if ratio else c["rope_theta"]
@@ -168,7 +171,32 @@ class Flash41:
     def state(self, capacity):
         if not 0 < capacity <= self.context:
             raise ValueError("Invalid cache capacity")
-        return FlashState(self.c, capacity)
+        state = FlashState(self.c, capacity)
+        if self.draft_head:
+            self.draft_head.allocate(state)
+        return state
+
+    def enable_dspark(self):
+        from dspark import DSpark
+
+        self.draft_head = DSpark(self)
+        return self.draft_head
+
+    def expand_images(self, token_ids, images):
+        if not self.config.get("vision_config"):
+            raise ValueError("Checkpoint has no vision tower")
+        from vision41 import Vision41
+
+        return Vision41(self.config, self.w).expand(token_ids, images)
+
+    def bind_images(self, state, token_ids, images):
+        if state.position:
+            raise ValueError("Bind images before processing the prompt")
+        tokens, embeddings = self.expand_images(token_ids, images)
+        if len(tokens) > state.capacity:
+            raise ValueError("The image span exceeds capacity")
+        state.image_positions = embeddings
+        return tokens
 
     def normalize(self, x, prefix):
         return (
@@ -247,7 +275,7 @@ class Flash41:
             elif "blocks" in shared:
                 score = np.where(shared["blocks"], score, -np.inf)
             keys = best(score, c["index_topk"])
-            shared["selected"] = keys[np.isfinite(score[keys])]
+            shared["selected"] = np.sort(keys[np.isfinite(score[keys])])
         self.retrieved += len(shared["selected"])
         return s.buffers["latent", owner][shared["selected"]]
 
@@ -262,6 +290,9 @@ class Flash41:
         ks = ring[np.arange(max(0, p + 1 - self.window), p + 1) % s.span]
         if self.c["compress_ratios"][i]:
             ks = np.concatenate((ks, self._retrieve(i, tag, x, low, s, shared)))
+        return self.attention_output(tag, queries, ks, omega, p)
+
+    def attention_output(self, tag, queries, ks, omega, p):
         scores = queries @ ks.T / sqrt(self.d)
         null = self.w[tag + "attn_sink"].reshape(-1, 1)
         prob = softmax(np.concatenate([scores, null], axis=1))[:, :-1]
@@ -270,7 +301,7 @@ class Flash41:
         features = np.einsum("gij,gj->gi", matrices, heads)
         return self.w[tag + "wo_b.weight"] @ features.ravel()
 
-    def _mlp(self, x, i, tag):
+    def _mlp(self, x, i, tag, visual=False):
         c = self.c
         scores = (self.w[tag + "gate.weight"] @ x) / c.get("gate_temp", 1.0)
         if c["scoring_func"] == "sqrtsoftplus":
@@ -279,8 +310,14 @@ class Flash41:
             scores = sigmoid(scores)
         else:
             scores = softmax(scores)
-        ids = best(scores + self.w[tag + "gate.bias"], c["num_experts_per_tok"])
-        self.expert_load[i, ids] += 1
+        bias = "gate.bias_vl" if visual and tag + "gate.bias_vl" in self.w else "gate.bias"
+        draft = i >= self.layers
+        k = c["dspark_num_experts_per_tok" if draft else "num_experts_per_tok"]
+        ids = best(scores + self.w[tag + bias], k)
+        if draft:
+            self.draft_head.expert_load[i - self.layers, ids] += 1
+        else:
+            self.expert_load[i, ids] += 1
         weights = scores[ids]
         if c.get("norm_topk_prob", True) and len(ids) > 1:
             weights = weights / (weights.sum() + 1e-20)
@@ -297,22 +334,35 @@ class Flash41:
     def _one(self, tok, s):
         if s.position >= s.capacity:
             raise ValueError("KV cache is full")
-        s.buffers["tokens"][s.position % s.span] = tok
-        hidden = np.repeat(self.w.rows("embed.weight", [tok]), self.hc, axis=0)
+        is_image = s.position in s.image_positions
+        s.buffers["tokens"][s.position % s.span] = -1 if is_image else tok
+        value = (
+            s.image_positions[s.position][None] if is_image else self.w.rows("embed.weight", [tok])
+        )
+        hidden = np.repeat(value, self.hc, axis=0)
         mix = np.zeros(self.hc, np.float32)
         mix[0] = 1
         shared = {}
+        taps = []
         for i in range(self.layers):
-            if self.memory and i in self.memory.tables:
+            if not is_image and self.memory and i in self.memory.tables:
                 hidden = self._recall(hidden, i, s)
+            if self.draft_head and i in self.draft_head.targets:
+                taps.append(hidden.mean(axis=0))
             layer = f"layers.{i}."
             for phase in ("attn", "ffn"):
                 next_mix, gain, transfer = self._mix(hidden, layer + "hc_" + phase)
                 x = self.normalize(mix @ hidden, layer + phase + "_norm")
                 tag = layer + phase + "."
-                y = self._attend(x, i, tag, s, shared) if phase == "attn" else self._mlp(x, i, tag)
+                y = (
+                    self._attend(x, i, tag, s, shared)
+                    if phase == "attn"
+                    else self._mlp(x, i, tag, is_image)
+                )
                 hidden = transfer.T @ hidden + gain[:, None] * y
                 mix = next_mix
+        if taps:
+            self.draft_head.remember(s, np.concatenate(taps))
         s.position += 1
         return self.normalize(mix @ hidden, "norm")
 

@@ -10,6 +10,8 @@ from safetensors import safe_open
 
 def normalized(key):
     parts = key.removeprefix("model.").split(".")
+    if parts[0] == "vision":
+        return ".".join(parts)
     aliases = {
         "self_attn": "attn",
         "mlp": "ffn",
@@ -41,21 +43,25 @@ class Shards:
     def __contains__(self, k):
         return k in self.index
 
+    @lru_cache(8)
+    def _file(self, filename, framework):
+        # Keep a small set of read-only maps so each projection does not have to
+        # parse the same large shard header. No dense tensor is materialized here.
+        return safe_open(self.root / filename, framework=framework, device="cpu")
+
     def _get(self, k, rows=None):
         file, entry = self.index[k]
-        path = self.root / file
-        with safe_open(path, framework="np") as src:
-            dtype = src.get_slice(entry).get_dtype()
-            if dtype in {"F32", "F16", "I8", "U8"}:
-                data = src.get_tensor(entry) if rows is None else src.get_slice(entry)[rows]
-                return np.asarray(data)
-        # Use the store's own FP8/BF16 conversions. The data-only loader maps
-        # tensors on demand, so an expert not selected by the router stays cold.
-        with safe_open(path, framework="pt", device="cpu") as src:
-            x = src.get_tensor(entry)
-            if rows is not None:
-                x = x[rows]
-            return x.float().numpy()
+        src = self._file(file, "np")
+        dtype = src.get_slice(entry).get_dtype()
+        if dtype in {"F32", "F16", "I8", "U8"}:
+            data = src.get_tensor(entry) if rows is None else src.get_slice(entry)[rows]
+            return np.asarray(data)
+        # Torch provides BF16, FP8 and E8M0. Slice before converting, especially
+        # for the per-row memory tables, which can contain hundreds of GB.
+        x = self._file(file, "pt").get_tensor(entry)
+        if rows is not None:
+            x = x[rows]
+        return x.float().numpy()
 
     def __getitem__(self, k):
         return self.tensor(k)
@@ -77,10 +83,11 @@ class Shards:
                 scale = self._get(scale_name, selection)
                 out = dequant4(raw, scale)
             else:
-                if row is not None:
+                per_row = ".engram.embed." in k
+                if row is not None and not per_row:
                     selection = slice(row // 32, row // 32 + 1)
                 scale = self._get(scale_name, selection)
-                out = dequant8(raw, scale)
+                out = dequant8(raw, scale, row_block=1 if per_row else 32)
         else:
             out = raw.astype(np.float32, copy=False)
         return out if row is None else out[0]
@@ -98,9 +105,9 @@ def dequant4(packed, scale):
     return values * scale.repeat(32, axis=1)[:, : values.shape[1]]
 
 
-def dequant8(values, scale):
-    """E4M3 values already converted by the reader. Scale tiles are 32 × 32."""
+def dequant8(values, scale, *, row_block=32):
+    """E4M3 values already converted by the reader. Dense blocks are 32 × 32, Engram blocks are 1 × 32."""
     h, w = values.shape
-    if scale.shape != ((h + 31) // 32, (w + 31) // 32):
+    if scale.shape != ((h + row_block - 1) // row_block, (w + 31) // 32):
         raise ValueError("Invalid FP8 scale table")
-    return values.astype(np.float32) * scale.repeat(32, axis=0).repeat(32, axis=1)[:h, :w]
+    return values.astype(np.float32) * scale.repeat(row_block, axis=0).repeat(32, axis=1)[:h, :w]

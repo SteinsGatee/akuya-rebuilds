@@ -28,6 +28,7 @@ test-guest: client build/parcel build/memory
 ifeq ($(shell uname -s),Darwin)
 	test "$$(python3 run_macho.py build/notebook paper)" = "note: paper"
 	python3 test_files.py
+	sh test_gui.sh
 endif
 module:
 	$(MAKE) -C "$(KDIR)" M="$(CURDIR)" modules

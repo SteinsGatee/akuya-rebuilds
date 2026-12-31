@@ -9,3 +9,14 @@ case "$(uname -s)-$(uname -m)" in
 esac
 ./build/test-kernels
 python3 -m unittest -v test_qwen
+if [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] || \
+    { command -v clang >/dev/null && command -v ld.lld >/dev/null; }; then
+    sh bare/build.sh
+    if command -v clang >/dev/null && command -v lld-link >/dev/null; then
+        sh bare/build-efi.sh
+    fi
+    python3 tinygg.py
+    python3 -m unittest -v test_bare
+else
+    echo 'Multiboot build skipped. Cross-compiling x86-64 requires Clang and ld.lld.'
+fi

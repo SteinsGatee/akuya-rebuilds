@@ -1,8 +1,9 @@
 import * as THREE from 'three'
+import { createTheatre } from './theatre.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { checkStory, palettes, sample, clamp, mix, smooth } from './timeline.js'
 
-const { sin, cos, PI, pow } = Math
+const { sin, cos, PI } = Math
 const tau = 2 * PI
 const vec = (...p) => new THREE.Vector3(...p)
 const color = (v) => new THREE.Color(v)
@@ -471,6 +472,7 @@ function subtitles(ctx, state, w, h) {
 }
 
 export function createStage(canvas, story) {
+  if (story.cast) return createTheatre(canvas, story, { primitives, subtitles })
   checkStory(story)
   const w = canvas.width,
     h = canvas.height

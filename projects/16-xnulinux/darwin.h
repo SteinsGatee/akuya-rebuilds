@@ -9,7 +9,9 @@ typedef u32 dw_word;
 typedef u64 dw_long;
 #else
 #include <stdint.h>
+#ifndef _WIN32
 #include <sys/ioctl.h>
+#endif
 typedef uint8_t dw_byte;
 typedef uint32_t dw_word;
 typedef uint64_t dw_long;

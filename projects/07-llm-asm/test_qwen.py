@@ -3,7 +3,6 @@ from http.server import HTTPServer
 import json
 from pathlib import Path
 import platform
-import struct
 import subprocess
 import tempfile
 import threading
@@ -17,11 +16,7 @@ from classify import train
 from gguf import BYTE, GGUF, Tokenizer
 from qwen import Decoder, decode_pieces
 from serve import handlers
-
-
-def string(value):
-    data = value.encode("utf-8")
-    return struct.pack("<Q", len(data)) + data
+from tinygg import write_gguf
 
 
 def fixture(path, arch):
@@ -61,27 +56,7 @@ def fixture(path, arch):
         add(p + "ffn_gate.weight", 24, 16)
         add(p + "ffn_up.weight", 24, 16)
         add(p + "ffn_down.weight", 16, 24)
-    data = bytearray(struct.pack("<4sIQQ", b"GGUF", 3, len(weights), len(info)))
-    for name, item in info.items():
-        data.extend(string(name))
-        if isinstance(item, str):
-            data.extend(struct.pack("<I", 8) + string(item))
-        elif isinstance(item, list):
-            kind = 8 if isinstance(item[0], str) else 5
-            data.extend(struct.pack("<IIQ", 9, kind, len(item)))
-            for v in item:
-                data.extend(string(v) if kind == 8 else struct.pack("<i", v))
-        elif isinstance(item, float):
-            data.extend(struct.pack("<If", 6, item))
-        else:
-            data.extend(struct.pack("<II", 4, item))
-    payload = bytearray()
-    for name, matrix in weights.items():
-        payload.extend(bytes(-len(payload) % 32))
-        data.extend(string(name))
-        data.extend(struct.pack(f"<I{matrix.ndim}QIQ", matrix.ndim, *matrix.shape[::-1], 0, len(payload)))
-        payload.extend(matrix.tobytes())
-    path.write_bytes(data + bytes(-len(data) % 32) + payload)
+    write_gguf(path, info, weights, {})
     return weights
 
 

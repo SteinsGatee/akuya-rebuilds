@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 
-LANGS = {".py": "python", ".js": "js", ".ts": "ts", ".go": "go", ".c": "c"}
+from languages import EXTENSIONS, scan
+
+LANGS = {".py": "python", ".js": "js", ".ts": "ts", ".go": "go", ".c": "c", **EXTENSIONS}
 NAME = r"[a-zA-Z_][a-zA-Z_0-9]*"
 KEYWORDS = set("as break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while async await dyn main _".split())
 
@@ -15,11 +17,18 @@ class Function:
     args: list[str]
     body: object
     lang: str
+    labels: tuple[str,...] = ()
+    owner: str = ""
+    external: str = ""
 
 
 def functions(path: Path):
     source = path.read_text(encoding="utf-8")
     lang = LANGS[path.suffix]
+    if lang in EXTENSIONS.values():
+        for name,args,body,labels,owner,external in scan(lang,source):
+            yield Function(name,args,body,lang,tuple(labels),owner,external)
+        return
     if lang == "python":
         for f in ast.parse(source).body:
             if isinstance(f, ast.FunctionDef):
@@ -56,7 +65,7 @@ def functions(path: Path):
 def lookup(source: Path, name: str):
     if source.suffix not in LANGS:
         raise ValueError(f"无法识别 {source.suffix}，可改用命令回放")
-    found = [f for f in functions(source) if f.name == name]
+    found = [f for f in functions(source) if f.name == name or (f.external and f.external == name)]
     if len(found) != 1:
         raise ValueError(f"应有且只有一个函数 {name}，实际 {len(found)} 个")
     f = found[0]
@@ -112,9 +121,11 @@ class Compiler:
                 raise ValueError("and/or 需要两个比较表达式")
             return Expr(f"({left.condition()} {op} {right.condition()})", True)
         a, b = left.integer(), right.integer()
-        if op == "/" and self.f.lang in {"python", "js", "ts"}:
+        if op == "/" and self.f.lang in {"python", "js", "ts","php","powershell"}:
             raise ValueError("浮点除法需要人工选择取整策略")
-        if op in {"//", "%"} and self.f.lang == "python":
+        if self.f.lang == "ruby" and op == "/":
+            op = "//"
+        if op in {"//", "%"} and self.f.lang in {"python", "ruby"}:
             self.helpers["div"] = """fn floor_div(a: i64, b: i64) -> i64 {
         let r = a % b;
         a / b - i64::from(r != 0 && ((a < 0) != (b < 0)))
@@ -139,6 +150,8 @@ class Compiler:
             return Expr(value)
         if name == "abs" and len(args) == 1:
             return Expr(f"i64::abs({args[0].integer()})")
+        if name == "intdiv" and self.f.lang == "php" and len(args)==2:
+            return Expr(f"({args[0].integer()} / {args[1].integer()})")
         raise ValueError(f"需要手工移植调用 {name}")
 
     def ternary(self, test, yes, no):

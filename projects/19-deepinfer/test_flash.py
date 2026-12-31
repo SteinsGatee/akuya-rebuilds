@@ -12,7 +12,7 @@ from engine import Engine, Request
 from fixture41 import create
 from flash41 import candidates, permutation, turn
 from flash_weights import Shards, dequant4, dequant8
-from model import MINI, load_model
+from model import MINI, generation_ids, load_model
 from parallel import Experts, data_parallel
 
 
@@ -55,6 +55,39 @@ class FlashTests(unittest.TestCase):
             np.testing.assert_array_equal(
                 multi.rows("embed.weight", [2, 1]), tensor["model.embed.weight"][[2, 1]]
             )
+
+    def test_generation_overrides(self):
+        default = {"bos_token_id": 0, "eos_token_id": 3}
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(generation_ids(default, folder), (0, {3}))
+            (Path(folder) / "generation_config.json").write_text(
+                json.dumps({"bos_token_id": 4, "eos_token_id": [2, 3]})
+            )
+            self.assertEqual(generation_ids(default, folder), (4, {2, 3}))
+
+    def test_engram_row_scales(self):
+        table = np.ones((36, 64), np.float32)
+        scales = np.arange(1, 73, dtype=np.float32).reshape(36, 2)
+        layer = "layers.1.engram.embed"
+        with tempfile.TemporaryDirectory() as folder:
+            save_file(
+                {
+                    layer + ".weight": table,
+                    layer + ".scale": scales,
+                    "dense.weight": table,
+                    "dense.scale": scales[:2],
+                },
+                Path(folder) / "model.safetensors",
+            )
+            weights = Shards(folder)
+            expected = scales.repeat(32, axis=1)
+            np.testing.assert_array_equal(weights[layer + ".weight"], expected)
+            np.testing.assert_array_equal(
+                weights.rows(layer + ".weight", [35, 1, 32]), expected[[35, 1, 32]]
+            )
+            self.assertEqual(weights.rows("dense.weight", [35])[0, -1], 4)
+            with self.assertRaises(ValueError):
+                dequant8(table, scales)
 
     def test_routing_and_math(self):
         x = np.random.default_rng(8).normal(size=(4, 4))
@@ -113,3 +146,116 @@ class FlashTests(unittest.TestCase):
         sequential = Engine(load_model(MINI)).run(Request(**r) for r in requests)
         self.assertEqual(parallel, sequential)
         self.assertEqual(loads[0], loads[1])
+
+    def test_dspark_window_and_markov(self):
+        model = load_model(self.root)
+        head = model.enable_dspark()
+        state = model.state(128)
+        prompt = [1] + [3 + j % 20 for j in range(63)]
+        model.block([prompt], [state])
+        actual, logits, scores = head.predict(state, 4)
+        np.testing.assert_array_equal(actual, logits.argmax(-1))
+        self.assertEqual(scores.shape, (5,))
+        self.assertTrue(np.isfinite(logits).all() and np.isfinite(scores).all())
+        np.testing.assert_array_equal(head.expert_load.sum(-1), [5, 5, 5])
+        snapshot = state.snapshot(state.position)
+        # The uncommitted suffix includes irrelevant speculative tokens.
+        model.block([[15] * 16], [state])
+        state.position -= 16
+        clone = model.state(256)
+        clone.restore(snapshot)
+        for cache in [state, clone]:
+            shifted, check, metric = head.predict(cache, 4)
+            self.assertEqual(shifted, actual)
+            np.testing.assert_array_equal(check, logits)
+            np.testing.assert_array_equal(metric, scores)
+        # An isolated rank-one correction can select a prescribed second token.
+        original = load_file(self.root / "model.safetensors")
+        original["model.mtp.2.markov_head.head.weight"][:] = 0
+        original["model.mtp.2.markov_head.head.weight"][10, 0] = 100
+        original["model.mtp.2.markov_head.embed.weight"][:, 0] = 1
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td)
+            save_file(original, dest / "model.safetensors")
+            model.w = Shards(dest)
+            self.assertEqual(head.predict(state, 4)[0], [10] * 5)
+
+    def test_dspark_rollback_and_cache(self):
+        m = load_model(self.root)
+        base = Engine(load_model(self.root))
+        fast = Engine(m, draft=m.enable_dspark(), chunk=3)
+        for seed, temp in enumerate([0.0, 0.85]):
+
+            def requests():
+                return [
+                    Request(text, 11, temperature=temp, seed=seed)
+                    for text in ("花溪的图书：", "临海的鲜花：")
+                ]
+
+            self.assertEqual(fast.run(requests()), base.run(requests()))
+        self.assertGreater(fast.stats.draft_tokens, 0)
+        self.assertGreater(fast.stats.rollbacks, 0)
+        self.assertEqual(fast.stats.cached_tokens, 12)
+
+    def test_image_chat_cache_and_isolation(self):
+        import base64
+        import io
+        import threading
+        from urllib.error import HTTPError
+        from urllib.request import Request as HTTPRequest
+        from urllib.request import urlopen
+
+        from serve import create_server
+        from test_vision41 import picture
+
+        stream = io.BytesIO()
+        picture().save(stream, format="PNG")
+        url = "data:image/png;base64," + base64.b64encode(stream.getvalue()).decode()
+        m = load_model(self.root)
+        srv = create_server(m, 0, 2, chunk=2, draft=m.enable_dspark())
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        endpoint = f"http://127.0.0.1:{srv.server_port}/v1/chat/completions"
+
+        def send(image, extra=None):
+            content = [
+                {"type": "text", "text": "花溪"},
+                {"type": "image_url", "image_url": {"url": image}},
+                {"type": "text", "text": "图书"},
+            ]
+            body = {
+                "messages": [{"role": "user", "content": content}],
+                "max_tokens": 3,
+                **(extra or {}),
+            }
+            data = HTTPRequest(
+                endpoint, json.dumps(body).encode(), {"Content-Type": "application/json"}
+            )
+            with urlopen(data, timeout=10) as reply:
+                return json.load(reply)
+
+        try:
+            a = send(url)
+            b = send(url)
+            direct = Engine(load_model(self.root)).run(
+                [Request("<｜User｜>花溪<image>图书<｜Assistant｜>", 3, images=[picture()])]
+            )[0]
+            self.assertEqual(a["choices"], b["choices"])
+            self.assertEqual(a["usage"]["prompt_tokens"], direct["prompt_tokens"])
+            self.assertEqual(a["choices"][0]["message"]["content"], direct["text"])
+            self.assertEqual(srv.worker.engine.stats.cached_tokens, 0)
+            self.assertEqual(srv.worker.engine.prefixes.used, 0)
+            for bad, body in [
+                ("file:///test.png", {}),
+                ("https://example.org/test.png", {}),
+                ("data:image/png;base64,EAA=", {}),
+                (url, {"images": ["local.png"]}),
+            ]:
+                with self.assertRaises(HTTPError) as error:
+                    send(bad, body)
+                self.assertEqual(error.exception.code, 400)
+        finally:
+            srv.shutdown()
+            srv.worker.close()
+            srv.server_close()
+            thread.join()

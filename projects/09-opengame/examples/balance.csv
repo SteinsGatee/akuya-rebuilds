@@ -36,9 +36,9 @@ stack.1,针尖旅店,stack,6,6,0,0,6,won
 stack.2,云端仓库,stack,10,10,5,0,10,won
 stack.3,斜阳钟楼,stack,8,8,1,0,8,won
 channel.0,云顶快线,channel,7,7,4,2,7,won
-channel.1,三道折返,channel,8,8,2,2,8,won
+channel.1,三道折返,channel,8,8,2,0,8,won
 channel.2,边界滑行,channel,9,9,2,0,9,won
-channel.3,云梯,channel,11,11,4,2,11,won
+channel.3,云梯,channel,11,11,4,1,11,won
 glider.0,薄荷信风,glider,6,6,0,0,14,won
 glider.1,山谷滑翔,glider,6,6,0,0,15,won
 glider.2,穿云,glider,8,8,0,0,18,won

@@ -50,7 +50,7 @@ jobs:
       - name: Install assembler, emulator and kernel headers
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends nasm qemu-system-x86 seabios linux-headers-generic busybox-static
+          sudo apt-get install -y --no-install-recommends nasm qemu-system-x86 seabios linux-headers-generic busybox-static ovmf clang lld
           python -m pip install -r projects/07-llm-asm/requirements.txt nvidia-cuda-nvcc-cu12
       - name: 07 · x86-64 ELF and BIOS boot
         working-directory: projects/07-llm-asm
@@ -81,15 +81,11 @@ jobs:
           cache-dependency-path: projects/14-tailcat/go.sum
       - uses: actions/setup-node@v7
         with: {node-version: 24}
-      - name: 03 · Rust migration and differential replay
-        run: cd projects/03-rust-anything && sh test.sh
-      - name: 05 · Solid modelling, STEP and Blender conversion, MCP
-        working-directory: projects/05-forma
+      - name: 03 · Project migration, workload profile and twelve source languages
+        working-directory: projects/03-rust-anything
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends blender libgl1 libglu1-mesa
-          python -m pip install -r requirements.txt
           sh test.sh
+          python3 verify_languages.py
       - name: 14 · Encrypted transfer between separate processes
         run: cd projects/14-tailcat && sh test.sh
       - name: 18 · Tool gateway
@@ -97,6 +93,35 @@ jobs:
       - name: 19 · CPU inference, batching and streaming
         working-directory: projects/19-deepinfer
         run: |
+          python -m pip install -r requirements.txt
+          sh test.sh
+  cad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: projects/05-forma
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: projects/05-forma/requirements.txt
+      - uses: actions/setup-node@v7
+        with: {node-version: 24}
+      - name: 05 · Compare native and WebAssembly geometry and test the 3D editor
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --locked
+          npm ci
+          npm run build
+          npm test
+      - name: 05 · Solid modelling, STEP and Blender conversion, HTTP, JS and MCP
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender libgl1 libglu1-mesa
           python -m pip install -r requirements.txt
           sh test.sh
   native:
@@ -117,6 +142,10 @@ jobs:
         run: |
           python -m pip install -r requirements.txt
           sh test.sh
+      - name: 10 · Compute on macOS and check for a Metal device
+        if: runner.os == 'macOS'
+        working-directory: projects/10-nvdriver
+        run: sh test.sh
       - name: 17 · AppKit window over a temporary SSH connection
         if: runner.os == 'macOS'
         working-directory: projects/17-wsm
@@ -138,3 +167,31 @@ jobs:
         if: runner.os == 'macOS'
         working-directory: projects/16-xnulinux
         run: make test-guest
+      - name: Pass the self-built Mach-O to Windows
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: desknote-arm64
+          path: projects/17-wsm/build/DeskNote
+          if-no-files-found: error
+          retention-days: 1
+  window:
+    name: DeskNote from macOS on Windows
+    needs: native
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.12'}
+      - uses: actions/download-artifact@v8
+        with:
+          name: desknote-arm64
+          path: projects/17-wsm/build
+      - name: Run the Mac app with the Windows host UI and Darwin service
+        shell: bash
+        working-directory: projects/16-xnulinux
+        run: |
+          python -m pip install -r ../17-wsm/requirements.txt
+          sh test_gui.sh

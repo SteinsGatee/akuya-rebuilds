@@ -14,6 +14,8 @@ from safetensors import safe_open
 from tokenizers import Tokenizer
 from torch.nn import functional as F
 
+from model import generation_ids
+
 
 @dataclass
 class DeviceState:
@@ -98,9 +100,7 @@ class Qwen:
         self.dim = c.get("head_dim") or c["hidden_size"] // self.heads
         self.layers = c["num_hidden_layers"]
         self.eps = c["rms_norm_eps"]
-        self.bos = c.get("bos_token_id")
-        eos = c["eos_token_id"]
-        self.eos = set(eos if isinstance(eos, list) else [eos])
+        self.bos, self.eos = generation_ids(c, path)
         self.output = (
             self.w["model.embed_tokens.weight"]
             if c.get("tie_word_embeddings")

@@ -90,14 +90,92 @@ static void ptx_test(void) {
     puts("ok  ABI errors, PTX validation, argument capture, deferred execution, device pointers");
 }
 
+/* Both modules export the same symbol but perform different arithmetic.
+   A backend dispatching by entry name instead of the parsed IR would fail. */
+static void batch_test(int metal) {
+    static const char *source[] = {
+        ".entry map(.param .u64 p, .param .u32 scale){"
+        "ld.param.u64 %a,[p]; ld.param.u32 %s,[scale];"
+        "mad.lo.u32 %i,%ctaid.x,%ntid.x,%tid.x; mad.lo.u32 %i,%ctaid.z,16,%i;"
+        "setp.lt.u32 %inside,%i,31; @!%inside ret;"
+        "mul.wide.u32 %off,%i,4; add.u64 %a,%a,%off; ld.global.u32 %v,[%a];"
+        "mad.lo.u32 %v,%v,%s,%i; st.global.u32 [%a],%v; ret;}",
+        ".entry map(.param .u64 p, .param .u32 step){"
+        "ld.param.u64 %a,[p]; ld.param.u32 %s,[step];"
+        "mad.lo.u32 %i,%ctaid.x,%ntid.x,%tid.x; mad.lo.u32 %i,%ctaid.z,16,%i;"
+        "setp.ge.u32 %outside,%i,31; @%outside ret;"
+        "mul.wide.u32 %off,%i,4; add.u64 %a,%a,%off; ld.global.u32 %v,[%a];"
+        "add.u32 %v,%v,%s; st.global.u32 [%a],%v; ret;}"
+    };
+    CUcontext ctx;
+    CUdeviceptr ptr;
+    CUstream stream;
+    CUmodule modules[2];
+    CUfunction fn[2];
+    CUevent start, end, marker;
+    float elapsed;
+    assert(cuCtxCreate_v2(&ctx,0,0)==0);
+    assert(cuMemAlloc_v2(&ptr,33*4)==0);
+    assert(cuMemsetD32_v2(ptr,7,33)==0);
+    for (int i=0;i<2;i++) {
+        assert(cuModuleLoadData(&modules[i],source[i])==0);
+        assert(cuModuleGetFunction(&fn[i],modules[i],"map")==0);
+    }
+    assert(cuStreamCreate(&stream,0)==0);
+    assert(cuEventCreate(&start,0)==0);
+    assert(cuEventCreate(&end,0)==0);
+    assert(cuEventCreate(&marker,2)==0);
+    assert(cuEventElapsedTime(&elapsed,start,end)==CUDA_ERROR_INVALID_HANDLE);
+    assert(cuEventRecord(start,stream)==0);
+    CUdeviceptr at=ptr+4;
+    unsigned value=3;
+    void *params[]={&at,&value};
+    assert(cuLaunchKernel(fn[0],2,1,2,8,1,1,0,stream,params,NULL)==0);
+    value=17;
+    assert(cuLaunchKernel(fn[1],2,1,2,8,1,1,0,stream,params,NULL)==0);
+    value=0;
+    assert(cuEventRecord(end,stream)==0);
+    assert(cuEventQuery(end)==CUDA_ERROR_NOT_READY);
+    assert(cuEventElapsedTime(&elapsed,start,end)==CUDA_ERROR_NOT_READY);
+    assert(cuEventSynchronize(end)==0 && cuEventQuery(end)==0);
+    assert(cuEventElapsedTime(&elapsed,start,end)==0 && elapsed>=0);
+    assert(cuEventRecord(marker,stream)==0 && cuEventSynchronize(marker)==0);
+    assert(cuEventElapsedTime(&elapsed,start,marker)==CUDA_ERROR_INVALID_HANDLE);
+    unsigned words[33];
+    assert(cuMemcpyDtoH_v2(words,ptr,sizeof(words))==0);
+    assert(words[0]==7 && words[32]==7);
+    for (unsigned i=0;i<31;i++) assert(words[i+1]==7*3+i+17);
+    if (metal) {
+        AKMetalStats stats;
+        assert(akGetMetalStats(&stats)==0);
+        assert(stats.dispatches==2 && stats.threads==64 && stats.batches==1);
+        assert(stats.uploaded==sizeof(words) && stats.downloaded==sizeof(words));
+    }
+    assert(cuEventDestroy_v2(start)==0 && cuEventDestroy_v2(end)==0);
+    assert(cuEventDestroy_v2(marker)==0);
+    assert(cuStreamDestroy_v2(stream)==0);
+    assert(cuModuleUnload(modules[0])==0 && cuModuleUnload(modules[1])==0);
+    assert(cuMemFree_v2(ptr)==0 && cuCtxDestroy_v2(ctx)==0);
+    puts("ok  same-name modules, 3D grid, opposite predicates, two dependent launches and event timing");
+}
+
 int main(int argc, char **argv) {
-    if (argc==2 && !strcmp(argv[1],"--module")) {
+    int metal=argc==2 && !strcmp(argv[1],"--metal");
+    if (metal) {
+        CUresult result=akUseMetal();
+        if (result==CUDA_ERROR_NO_DEVICE) { puts("SKIP: no Metal device"); return 77; }
+        assert(result==CUDA_SUCCESS);
+    } else if (argc==2 && !strcmp(argv[1],"--module")) {
         fd=open("/dev/akgpu",O_RDWR);
         if (fd<0) { perror("/dev/akgpu"); return 1; }
         assert(akUseDeviceQueue()==0);
+    } else if (argc>1) {
+        fprintf(stderr,"usage: %s [--module | --metal]\n",argv[0]);
+        return 2;
     }
-    ring_test();
+    if (!metal) ring_test();
     ptx_test();
+    batch_test(metal);
     if (fd>=0) close(fd);
     return 0;
 }

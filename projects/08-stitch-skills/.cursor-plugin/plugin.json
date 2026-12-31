@@ -1,6 +1,6 @@
 {
   "name": "screen-workshop",
-  "version": "1.0.0",
-  "description": "从简报到 Stitch MCP，再比较前后两个页面的内容与样式。",
+  "version": "2.0.0",
+  "description": "16 个设计与前端技能，覆盖 Stitch 计划、Vite 数据面板、多屏验证与组件交付。",
   "skills": "skills"
 }

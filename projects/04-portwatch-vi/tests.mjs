@@ -2,22 +2,32 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
-import { readFeed, ranking, stage, stages, endpoint } from './src/feed.mjs'
+import { readFeed, ranking, stage, stages, endpoint, basics } from './src/feed.mjs'
 import snapshot from './src/snapshot.json' with { type: 'json' }
 
 const record = {
   id: 'coast',
   tier: 'tracked',
   name: 'Coast',
+  repo: 'paper/board-fixture',
   gpu: ['Intel'],
   gta: { loads: 1, boots: 0.5, fps: 0 },
 }
 const saved = {
   updated: snapshot.updated,
+  candidates: snapshot.queue.records.map(row=>({...row,pushedAt:row.updated})),
+  flagged:[{id:'copies',count:snapshot.riskCounts.copies},{id:'auto-download-lures',count:snapshot.riskCounts.lures},
+    {id:'auto-clone-networks',count:snapshot.riskCounts.networks}],
   efforts: snapshot.rows.map((row) => ({
     ...row,
     assessedAt: row.date,
-    gta: { ...Object.fromEntries(stages.map(([key], i) => [key, row.marks[i]])), fps: row.fps },
+    readmeChangedAt: row.changed,
+    claims:row.claims.map(title=>({milestone:stages.find(([,label])=>label===title)[0]})),
+    groundwork:Object.fromEntries(basics.map(([key],i)=>[key,row.foundation[i]])),
+    stats:{...row.stats,openIssues:row.stats.issues,pushedAt:row.stats.pushed,commits7d:row.stats.weekly,
+      archived:row.stats.state==='archived',missing: ['restricted','missing'].includes(row.stats.state),
+      missingStatus:row.stats.state==='restricted'?451:null},
+    gta: { ...Object.fromEntries(stages.map(([key], i) => [key, row.marks[i]])), fps: row.fps,stability:row.stability },
   })),
 }
 const fresh = { updated: '2099-01-01T00:00:00Z', efforts: [record] }
@@ -84,8 +94,12 @@ test('public build works offline, on touch, keyboard and when new data arrives',
     await page.getByRole('button', { name: /进度榜/ }).click()
     reply = fresh
     await page.getByRole('button', { name: '刷新数据' }).click()
-    await page.getByText('Coast', { exact: true }).waitFor({ timeout: 3000 })
+    await page.locator('.line').getByText('Coast', { exact: true }).waitFor({ timeout: 3000 })
     assert.equal(await rows.count(), 1)
+    await page.route('https://api.github.com/repos/paper/board-fixture',route=>route.fulfill({status:451}))
+    await rows.first().click()
+    await page.getByRole('button',{name:'核对仓库状态'}).click()
+    await page.getByText(/访问受限 · 451/).waitFor({timeout:3000})
     assert.deepEqual(errors, [])
     await page.close()
   }

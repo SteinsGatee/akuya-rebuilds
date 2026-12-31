@@ -105,7 +105,10 @@ try {
   assert.equal((await files.open('demo')).status, 'packaged')
   console.log('Independent proposals, conflict rejection, restore, game archive, 72-frame trailer OK')
   server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
-  browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' })
+  browser = await chromium.launch({
+    channel: process.env.CHROME_CHANNEL || 'chrome',
+    args: ['--enable-unsafe-swiftshader'],
+  })
   const p = await browser.newPage({
     viewport: { width: 390, height: 844 },
     hasTouch: true,

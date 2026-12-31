@@ -89,7 +89,17 @@ const more = [
     'blocks',
     1.95,
   ],
-  ['channel', '立体飞行', '云顶快线', 'violet', 7, '沿透视航道飞行，切入金色方门。', arrows, 'plane', 1.75],
+  [
+    'channel',
+    '立体飞行',
+    '云顶快线',
+    'violet',
+    7,
+    '点方向格或按方向键，穿过金环。',
+    arrows,
+    'plane',
+    1.75,
+  ],
   [
     'glider',
     '气球滑翔',
@@ -262,10 +272,32 @@ export const themes = {
 export const arcade = (mode) => ['catch', 'jump', 'orbit', 'tap'].includes(mode) || Boolean(modes[mode]?.rate)
 export const limits = { goal: [1, 20], lives: [1, 6], seconds: [15, 180], speed: [60, 150], seed: [1, 99999] }
 
+export const airfields = { dawn: '晨曦风车港', alpine: '雪岭松林', night: '流光夜航', jungle: '碧海浮岛' }
+export function defaultFlight() {
+  return {
+    scene: 'dawn',
+    paint: '#dc3e35',
+    altitudes: [0, 0, 0, 1, 0, 1, 1],
+    camera: 'follow',
+    fov: 61,
+    radius: 1.48,
+  }
+}
+
 export function preset(mode = 'catch') {
   if (typeof mode !== 'string' || !Object.hasOwn(modes, mode)) throw new Error('没有这个玩法')
   const { title, theme, goal } = modes[mode]
-  return { mode, title, theme, goal, lives: 3, seconds: arcade(mode) ? 50 : 100, speed: 100, seed: 37 }
+  return {
+    mode,
+    title,
+    theme,
+    goal,
+    ...(mode === 'channel' ? { flight: defaultFlight() } : {}),
+    lives: 3,
+    seconds: arcade(mode) ? 50 : 100,
+    speed: 100,
+    seed: 37,
+  }
 }
 
 export function validate(spec) {
@@ -292,6 +324,26 @@ export function validate(spec) {
     const rate = modes[spec.mode].rate || { catch: 1.37, jump: 1.52, tap: 0.4, orbit: 1.8 }[spec.mode]
     if (((spec.goal * rate + 1.8) * 100) / spec.speed > spec.seconds)
       throw new Error('设定的时间太短，延长时限或减少目标')
+  }
+  if (spec.mode === 'channel') {
+    const f = spec.flight
+    if (
+      !f ||
+      !Object.hasOwn(airfields, f.scene) ||
+      !/^#[a-f0-9]{6}$/i.test(f.paint) ||
+      !['near', 'follow', 'wide'].includes(f.camera) ||
+      !Number.isFinite(f.fov) ||
+      f.fov < 52 ||
+      f.fov > 76 ||
+      !Number.isFinite(f.radius) ||
+      f.radius < 1.25 ||
+      f.radius > 2.1 ||
+      !Array.isArray(f.altitudes) ||
+      f.altitudes.length < 1 ||
+      f.altitudes.length > 40 ||
+      !f.altitudes.every((n) => n === 0 || n === 1)
+    )
+      throw new Error('请检查飞行场景、相机、门环和高度数据')
   }
   validateContent(spec)
   return { ...spec, title: spec.title.trim() }

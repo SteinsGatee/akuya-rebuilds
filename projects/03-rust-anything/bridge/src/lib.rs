@@ -14,6 +14,16 @@ fn decode<T: serde::de::DeserializeOwned>(input: &Value) -> Outcome<T> {
 fn dispatch(bytes: &[u8]) -> Outcome<Value> {
     let (name, args): (String, Vec<Value>) =
         serde_json::from_slice(bytes).map_err(|e| ("ValueError", e.to_string()))?;
+    if let Some(function) = name.strip_prefix("@batch:") {
+        let mut values = Vec::with_capacity(args.len());
+        for row in args {
+            let inputs = row
+                .as_array()
+                .ok_or_else(|| ("TypeError", "expected argument row".into()))?;
+            values.push(port::call(function, inputs)?);
+        }
+        return Ok(Value::Array(values));
+    }
     port::call(&name, &args)
 }
 

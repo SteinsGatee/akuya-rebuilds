@@ -1,0 +1,10 @@
+{
+  "project":"demo123",
+  "screen":"example-screen",
+  "api":"v2",
+  "mode":"variants",
+  "count":2,
+  "aspect":"LAYOUT",
+  "change":"分别使用横向和纵向站点布局。",
+  "preserve":["东门站","提前两分钟","开启提醒"]
+}

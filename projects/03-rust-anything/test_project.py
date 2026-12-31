@@ -33,6 +33,11 @@ class ProjectMigration(unittest.TestCase):
         original = (self.root / "receipts.py").read_bytes()
         dispatch = (self.root / "addresses.py").read_bytes()
         old_output = self.app()
+        profile=self.command("profile","checkout")[0]
+        self.assertEqual(profile["selected_calls"],10000)
+        self.assertGreater(profile["share"],0)
+        self.assertLessEqual(profile["share"],1)
+        self.assertEqual((self.root/"receipts.py").read_bytes(),original)
         self.command("bridge")
         self.command("bridge", "checkout", expected=1)
         stats = self.command("record")
@@ -52,10 +57,18 @@ class ProjectMigration(unittest.TestCase):
         self.command("enable","checkout")
         self.command("enable","dispatch")
         self.assertEqual(self.app(),old_output)
+        active_source=(self.root/"receipts.py").read_bytes()
+        verdict=self.command("worth-it","checkout")[0]
+        self.assertGreater(verdict["python_ms"],0)
+        self.assertGreater(verdict["native_ms"],0)
+        self.assertEqual(len(verdict["timings_ms"]["python"]),5)
+        self.assertEqual((self.root/"receipts.py").read_bytes(),active_source)
+        self.assertTrue((self.root/self.command("report","checkout")[0]["report"]).is_file())
         self.assertEqual([row["mode"] for row in self.command("status")],["enable","enable"])
         # Existing caller imports the source module normally. Prove the actual ABI handles new input.
         probe = ("import receipts,addresses; assert hasattr(receipts.order,'__wrapped__'); "
                  "assert receipts.tags(['  apple_19 ',' ','京'])==['APPLE-19','京']; "
+                 "assert receipts.code.batch([['  pen_a '],['x']])==['PEN-A','X']; "
                  "assert receipts.order([{'price':7,'qty':2}])['subtotal']==14; "
                  "assert addresses.surname('Kai Lee')=='Kai'; "
                  "assert receipts.mean([1.25,2.75])==2.0")
@@ -78,6 +91,7 @@ class ProjectMigration(unittest.TestCase):
         changed.write_text(good)
         result = self.command("bench","checkout")[0]
         self.assertGreater(result["rust_with_binding_median_us"],0)
+        self.assertEqual([row["size"] for row in result["batch"]["per_item"]],[1,4,16,64])
         self.assertTrue(self.command("report","checkout")[0]["last_check"]["passed"])
         (self.root / "receipts.py").write_text(original.decode().replace("upper()", "lower()"))
         self.assertTrue(self.command("drift","checkout",expected=1)[0]["drift"])

@@ -15,12 +15,13 @@ import time
 
 from bridge.bindings import adapted, native, outcome
 from typed import generate
+from workload import experiment
 
 TEMPLATE = Path(__file__).parent / "bridge"
 EXT = ".dylib" if sys.platform == "darwin" else ".dll" if sys.platform == "win32" else ".so"
 LIBRARY = ("ferry_bridge" if sys.platform == "win32" else "libferry_bridge") + EXT
 COMMANDS = ("bridge", "build", "record", "check", "drift", "gate", "bench", "fuzz",
-            "shadow", "enable", "disable", "status", "report", "log")
+            "shadow", "enable", "disable", "status", "report", "log", "profile", "worth-it")
 
 
 def atomic(path, data):
@@ -193,6 +194,31 @@ class Unit:
                             outcome(impl[c["function"]], c.get("args", []), c.get("kwargs", {}))
                         timings.append((time.perf_counter_ns()-start)/len(cases)/1000)
                     report[label + "_median_us"] = round(statistics.median(timings), 3)
+                good = next((c for c,v in zip(cases,expected) if "ok" in v and not c.get("kwargs")), None)
+                if good:
+                    original = old[good["function"]]
+                    port = new[good["function"]]
+                    samples = []
+                    for size in (1,4,16,64):
+                        rows=[good.get("args",[])]*size
+                        timing={}
+                        functions = {
+                            "python":lambda:[original(*args) for args in rows],
+                            "single":lambda:[port(*args) for args in rows],
+                            "batch":lambda:port.batch(rows)
+                        }
+                        reference=functions["python"]()
+                        for key,call in functions.items():
+                            if not same(call(),reference):
+                                raise ValueError("批量输出与原实现不一致")
+                            rounds=[]
+                            for _ in range(9):
+                                start=time.perf_counter_ns()
+                                call()
+                                rounds.append((time.perf_counter_ns()-start)/size/1000)
+                            timing[key+"_us"]=round(statistics.median(rounds),3)
+                        samples.append({"size":size,**timing})
+                    report["batch"]={"function":good["function"],"per_item":samples}
         save(self.data / "last.json", report)
         if mode in ("enable","shadow") and report["passed"]:
             self.switch(mode, library)
@@ -225,14 +251,20 @@ class Unit:
         if action == "status":
             return self.status()
         if action == "report":
-            return {**self.status(), "last_check":load(self.data / "last.json")}
+            result=self.status()
+            if (self.data/"last.json").exists():
+                result["last_check"]=load(self.data / "last.json")
+            if (self.data/"workload.json").exists():
+                result["workload"]=load(self.data/"workload.json")
+                result["report"]=str((self.data/"REPORT.md").relative_to(self.root))
+            return result
         if action == "log":
             path = self.data / "audit.jsonl"
             return {"events":[json.loads(row) for row in path.read_text().splitlines()] if path.exists() else []}
         return self.diff(action)
 
 
-def process_project(action, config, units, only):
+def process_project(action, config, units, only, workload=None):
     if action not in COMMANDS:
         raise ValueError("未知操作")
     names = [m["name"] for m in units]
@@ -248,8 +280,12 @@ def process_project(action, config, units, only):
             continue
         unit = Unit(config.resolve().parent, spec)
         try:
-            reply = unit.execute(action)
-        except (KeyError, TypeError, ValueError, SyntaxError, subprocess.CalledProcessError, OSError) as error:
+            if action in ("profile","worth-it"):
+                all_units=[Unit(unit.root,entry) for entry in units]
+                reply=experiment(unit,all_units,workload,action=="worth-it")
+            else:
+                reply = unit.execute(action)
+        except (KeyError, TypeError, ValueError, SyntaxError, subprocess.SubprocessError, OSError) as error:
             reply = {"passed":False, "error":str(error)}
         if not reply.get("passed", True):
             failed = True

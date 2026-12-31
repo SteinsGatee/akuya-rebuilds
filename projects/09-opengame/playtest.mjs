@@ -9,7 +9,10 @@ import { arcade, modes, preset } from './design.js'
 import { playable } from './portable.js'
 const engine = await readFile('engine.js', 'utf8')
 const folder = await mkdtemp(join(tmpdir(), 'lode-'))
-const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' })
+const browser = await chromium.launch({
+  channel: process.env.CHROME_CHANNEL || 'chrome',
+  args: ['--enable-unsafe-swiftshader'],
+})
 const errors = []
 async function run(mode) {
   const page = await browser.newPage({

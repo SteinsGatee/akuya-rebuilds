@@ -12,6 +12,16 @@ from tokenizers import Tokenizer
 MINI = Path(__file__).resolve().parent / "mini"
 
 
+def generation_ids(config, folder):
+    # Some distillations ship a generic model config and a corrected BOS
+    # in the separate generation config. Do not duplicate a tokenizer BOS.
+    file = Path(folder) / "generation_config.json"
+    explicit = json.loads(file.read_text()) if file.is_file() else {}
+    bos = explicit.get("bos_token_id", config.get("bos_token_id"))
+    eos = explicit.get("eos_token_id", config["eos_token_id"])
+    return bos, set(eos if isinstance(eos, list) else [eos])
+
+
 def softmax(x):
     weights = np.exp(x - np.max(x, axis=-1, keepdims=True))
     return weights / weights.sum(axis=-1, keepdims=True)
@@ -100,9 +110,7 @@ class Model:
         self.heads = h = c["num_attention_heads"]
         self.layers = c["num_hidden_layers"]
         self.context = c["max_position_embeddings"]
-        self.bos = c.get("bos_token_id")
-        eos = c["eos_token_id"]
-        self.eos = set(eos if isinstance(eos, list) else [eos])
+        self.bos, self.eos = generation_ids(c, directory)
         if self.mla:
             self.rank = c["kv_lora_rank"]
             self.rope = c["qk_rope_head_dim"]

@@ -8,7 +8,8 @@ import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource-variable/space-grotesk/index.css'
 import CountUp from './vendor/CountUp'
 import Coast from './Coast'
-import { endpoint, ranking, readFeed, source, stage, stages } from './feed.mjs'
+import { assessment, endpoint, merge, progress, ranking, readFeed, repository, source, stage, stages } from './feed.mjs'
+import { Breakdown, CandidatePanel, Evidence, Headline, HistoryPanel, queue } from './Signal'
 import snapshot from './snapshot.json'
 import './styles.css'
 
@@ -46,6 +47,7 @@ function useTracker() {
   const [status, setStatus] = useState('快照')
   const active = useRef(null)
   const lastUpdate = useRef(snapshot.updated)
+  const repos = useRef(new Map())
   async function sync() {
     if (active.current) return
     const task = new AbortController()
@@ -56,13 +58,16 @@ function useTracker() {
       const res = await fetch(endpoint, {
         cache: 'no-cache',
         signal: task.signal,
+        redirect: 'error',
         referrerPolicy: 'no-referrer',
       })
       if (!res.ok) throw new Error('请求失败')
-      const latest = readFeed(await res.json())
+      const raw=await res.json()
+      const latest = readFeed(raw)
       if (latest.updated < lastUpdate.current) throw new Error('时间倒退')
+      repos.current = new Map(raw.efforts.filter(item=>/^[\w.-]+\/[\w.-]+$/.test(item.repo??'')).map(item=>[item.id,item.repo]))
       lastUpdate.current = latest.updated
-      setFeed(latest)
+      setFeed(last=>merge(last,latest))
       setStatus('已核对数据源')
     } catch {
       setStatus('刷新失败，保留上次记录')
@@ -74,22 +79,17 @@ function useTracker() {
   useEffect(() => {
     if (location.protocol === 'file:') return
     sync()
-    const timer = setInterval(
-      () => {
-        if (!document.hidden) sync()
-      },
-      15 * 60 * 1000,
-    )
-    return () => {
-      clearInterval(timer)
-      active.current?.abort()
-    }
+    return () => active.current?.abort()
   }, [])
-  return { feed, status, sync }
+  const replace = next => setFeed(current=>({
+    ...current,rows:current.rows.map(row=>row.id===next.id?{...row,probe:next.probe}:row)
+  }))
+  return { feed, status, sync, repos:repos.current, replace }
 }
 
-function Result({ row, position, open, toggle }) {
+function Result({ row, position, open, toggle, history,repo,replace }) {
   const label = stage(row)
+  const state = repository(row).state
   return (
     <li className={open ? 'open' : ''}>
       <button
@@ -101,7 +101,9 @@ function Result({ row, position, open, toggle }) {
         <span className="rank">{String(position).padStart(2, '0')}</span>
         <span className="identity">
           <strong>{row.name}</strong>
-          <span>{row.gpu.join(' · ') || '显卡未标注'}</span>
+          <span>{row.gpu.join(' · ') || '显卡未标注'}
+            {state==='restricted'?' · 451':state==='missing'?' · 404':state==='archived'?' · 已归档':''}
+            {row.claims?.length?' · 待核实':''}</span>
         </span>
         <span className="lane" aria-label={'已到达' + label}>
           {row.marks.map((v, i) => (
@@ -110,7 +112,7 @@ function Result({ row, position, open, toggle }) {
             </span>
           ))}
         </span>
-        <span className="current">{label}</span>
+        <span className="current"><b>{progress(row).toFixed(1)}</b><small>{label}</small></span>
         <span className="fps">
           {row.fps ?? '—'} <small>{row.fps ? 'FPS' : '暂无'}</small>
         </span>
@@ -141,8 +143,9 @@ function Result({ row, position, open, toggle }) {
               )
             })}
           </ol>
+          <Breakdown row={row} history={history} repo={repo} replace={replace}/>
           <p>
-            评估日期 {row.date || '未记录'} {row.status && ' · ' + row.status}。
+            评估日期 {row.date || '未记录'}。
             {row.fps ? '帧率由社区记录，测试硬件和场景可能不同。' : '没有可对比的帧率记录。'}
           </p>
         </div>
@@ -151,17 +154,19 @@ function Result({ row, position, open, toggle }) {
   )
 }
 
-const empty = { query: '', gpu: 'all', sort: 'stage' }
+const empty = { query: '', gpu: 'all', sort: 'stage', state:'all' }
 function App() {
   const quiet = useMotion()
-  const { feed, status, sync } = useTracker()
+  const { feed, status, sync, repos, replace } = useTracker()
   const [group, setGroup] = useState('tracked')
   const [filters, setFilters] = useState(empty)
   const [active, setActive] = useState('')
   const tracks = feed.rows.filter((row) => row.tier === 'tracked')
   const waiting = feed.rows.filter((row) => row.tier === 'watchlist')
   const shown = ranking(group === 'tracked' ? tracks : waiting, filters)
-  const playable = tracks.filter((row) => row.marks[4] === 1).length
+  const playable = tracks.filter(row=>assessment(row).contiguous>=5).length
+  const isBoard = group==='tracked' || group==='watchlist'
+  const switchTo = next => { setGroup(next); setActive(''); setFilters(empty) }
   const filter = (key) => (e) => setFilters({ ...filters, [key]: e.target.value })
   return (
     <main id="top">
@@ -195,25 +200,26 @@ function App() {
         </div>
         <Coast />
       </section>
+      <Headline feed={feed} timeline={()=>switchTo('history')}/>
       <section className="tools" aria-label="筛选项目">
         <div className="groups">
           {[
             ['tracked', '进度榜', tracks],
             ['watchlist', '观察名单', waiting],
+            ['candidates', '候选池', queue(feed)],
+            ['history', '时间线'],
+            ['sources', '核实与防骗'],
           ].map(([id, label, list]) => (
             <button
               key={id}
               aria-pressed={group === id}
-              onClick={() => {
-                setGroup(id)
-                setActive('')
-              }}
+              onClick={() => switchTo(id)}
             >
-              {label} <span>{list.length}</span>
+              {label} {list && <span>{list.length}</span>}
             </button>
           ))}
         </div>
-        <div className="filterbar">
+        {(isBoard||group==='candidates')&&<div className="filterbar">
           <label className="search">
             <Search size={17} />
             <input
@@ -228,7 +234,7 @@ function App() {
               </button>
             )}
           </label>
-          <label className="choose">
+          {isBoard&&<><label className="choose">
             <SlidersHorizontal size={16} />
             <select aria-label="显卡" value={filters.gpu} onChange={filter('gpu')}>
               <option value="all">全部显卡</option>
@@ -243,11 +249,27 @@ function App() {
               <option value="stage">进度优先</option>
               <option value="frames">帧率优先</option>
               <option value="date">最近评估</option>
+              <option value="activity">近期提交</option>
             </select>
             <ChevronDown size={14} />
           </label>
-        </div>
+          <label className="choose">
+            <select aria-label="仓库状态" value={filters.state} onChange={filter('state')}>
+              <option value="all">全部状态</option>
+              <option value="open">公开可查</option>
+              <option value="missing">未找到</option>
+              <option value="restricted">访问受限</option>
+              <option value="archived">已归档</option>
+              <option value="unknown">尚未核对</option>
+            </select>
+            <ChevronDown size={14}/>
+          </label></>}
+        </div>}
       </section>
+      {group==='history'&&<HistoryPanel feed={feed}/>}
+      {group==='sources'&&<Evidence feed={feed}/>}
+      {group==='candidates'&&<CandidatePanel feed={feed} query={filters.query}/>}
+      {isBoard&&<>
       <div className="columns" aria-hidden="true">
         <span>#</span>
         <span>项目 / 显卡</span>
@@ -256,7 +278,7 @@ function App() {
             <span key={title}>{title}</span>
           ))}
         </div>
-        <span>当前阶段</span>
+        <span>分数<span className="stage-header"> / 阶段</span></span>
         <span>帧率</span>
       </div>
       <ol className="grid">
@@ -265,6 +287,9 @@ function App() {
             key={row.id}
             row={row}
             position={i + 1}
+            history={feed.history}
+            repo={repos.get(row.id)}
+            replace={replace}
             open={active === row.id}
             toggle={() => setActive(active === row.id ? '' : row.id)}
           />
@@ -275,18 +300,20 @@ function App() {
           没有匹配的记录。<button onClick={() => setFilters(empty)}>清除筛选</button>
         </div>
       )}
+      </>}
       <footer id="method">
         <h2>怎样读这份记录</h2>
         <div>
           <p>
-            从加载到剧情，共六个阶段。实色表示该项已达到，部分填充表示只完成了一部分。点击项目可以查看逐项记录。排名按六项数值之和排序，同分时按帧率排序。
+            六项连续阶段的权重依次为 25、15、10、10、10、10 分。部分达到按比例计，遇到未完成的一项就停止累加。缺失的阶段用斜纹标记，未核实说法单列。
           </p>
           <p>
-            这里只呈现社区报告，帧率不能代表在你的电脑上的表现。观察名单单独列出。数据时间按 UTC
-            计算，页面打开时及可见期间每 15 分钟检查一次来源。
+            加载框架、着色处理、图形支持和验证记录分别占 8、5、8、4 分。基础与阶段得分取高值。连续通过操作阶段后，帧率按 30 FPS 给满 10 分，达到 30 FPS 后稳定性还可获得 10 分。同分先看帧率。
           </p>
+          <p>榜单反映历史社区测试，仓库状态来自单独的公开接口检查。打开网页版时核对一次来源，离线包仅在点刷新时发起请求。时间按 UTC 记录。</p>
+          {location.protocol!=='file:'&&<a href="./readable/index.html">无脚本版记录 <ArrowUpRight size={17}/></a>}
           <a href={source} target="_blank" rel="noreferrer">
-            查看 PortWatch VI 原始记录 <ArrowUpRight size={17} />
+            查看 PortWatch VI 记录方法 <ArrowUpRight size={17} />
           </a>
         </div>
       </footer>

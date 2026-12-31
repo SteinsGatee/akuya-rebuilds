@@ -66,6 +66,9 @@ def compact(code):
         "z0": "align_z0",
         "bev": "bevel",
         "shl": "shell",
+        "ext": "extrude",
+        "ins": "inset",
+        "subdiv": "subsurf",
         "sub": "cut",
         "int": "intersect",
         "add": "add",
@@ -210,7 +213,11 @@ def rpc(scene, req):
             content = [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}]
             if image:
                 content.append(
-                    {"type": "image", "mimeType": "image/png", "data": base64.b64encode(image).decode()}
+                    {
+                        "type": "image",
+                        "mimeType": "image/png",
+                        "data": base64.b64encode(image).decode(),
+                    }
                 )
             reply["result"] = {"content": content}
         except Exception as exc:

@@ -201,5 +201,37 @@ class DesktopFlow(unittest.TestCase):
         self.error.assert_not_called()
 
 
+    def test_native_calendar(self):
+        import shutil
+        from postdesk import load
+        folder = self.folder / "成片"
+        folder.mkdir()
+        shutil.copyfile("examples/portrait.json", folder / "timeline.json")
+        shutil.copyfile("examples/portrait.mp4", folder / "reel.mp4")
+        with patch("studio.filedialog.askdirectory", return_value=str(folder)):
+            self.app.schedule_btn.invoke()
+        self.root.update()
+        editor = self.app.calendar
+        self.assertTrue(editor.table.exists("single/reel"))
+        editor.table.selection_set("single/reel")
+        self.root.update()
+        editor.inputs["post_at"].set("2027-01-02T14:30:00+08:00")
+        editor.inputs["channel"].set("手机视频")
+        editor.inputs["title"].set("飞向月亮")
+        editor.state.set("已排期")
+        editor.commit_btn.invoke()
+        self.root.update()
+        self.assertEqual(load(folder)["single/reel"]["title"], "飞向月亮")
+        self.assertIn("DTSTART:20270102T063000Z", (folder / "calendar.ics").read_text())
+        editor.filter.set("已排期")
+        editor.refresh()
+        self.assertEqual(len(editor.table.get_children()),1)
+        with patch("studio.open_file") as play:
+            editor.preview_btn.invoke()
+            play.assert_called_once_with(folder / "reel.mp4")
+        editor.window.destroy()
+        self.error.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

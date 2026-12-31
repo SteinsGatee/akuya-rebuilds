@@ -41,6 +41,9 @@ body.wide main{box-shadow:0 0 100px #10132266}
  body.wide #prompt{font-size:4.1cqw}
  body.wide #how{flex-basis:100%;text-align:center;margin-bottom:4cqw}
 }
+#stage[data-renderer=webgl2] #title{text-shadow:0 .5cqw 2cqw #101326bc}
+#stage[data-renderer=webgl2] #prompt{background:#0c183cac;border-radius:4cqw;padding:2cqw 3cqw;font-size:3.45cqw}
+#stage[data-renderer=webgl2] header,#stage[data-renderer=webgl2] footer{text-shadow:0 .4cqw 1cqw #111734ee}
 </style></head>
 <body><main id="stage" data-state="ready">
 <canvas tabindex="0" width="840" height="1280" aria-label="游戏画面"></canvas>
@@ -52,7 +55,7 @@ body.wide main{box-shadow:0 0 100px #10132266}
 </main>
 <script>
 // Standalone browser source. No imports, network, time-dependent seeds or assets.
-function launch(spec, mode, colors, layout, createGameplay, headless = false) {
+function launch(spec, mode, colors, layout, createGameplay, headless = false, makeFlight) {
   const $ = (selector) => document.querySelector(selector)
   const screen = headless ? null : $('#stage'),
     canvas = headless ? null : $('canvas'),
@@ -104,6 +107,21 @@ function launch(spec, mode, colors, layout, createGameplay, headless = false) {
   }
   const speed = spec.speed / 100
   const reduced = headless ? { matches: true } : matchMedia('(prefers-reduced-motion: reduce)')
+  let flight
+  if (type === 'channel' && !headless) {
+    try {
+      flight = makeFlight(spec, canvas, reduced.matches)
+    } catch (error) {
+      $('#prompt').textContent = error.message
+      $('#play').hidden = true
+      screen.dataset.state = 'unavailable'
+      return
+    }
+    screen.dataset.renderer = 'webgl2'
+    window.addEventListener('pagehide', (event) => {
+      if (!event.persisted) flight.dispose()
+    })
+  }
   const dirs = [
     [0, -1],
     [1, 0],
@@ -673,7 +691,7 @@ function launch(spec, mode, colors, layout, createGameplay, headless = false) {
   }
   function draw() {
     const t = reduced.matches ? 0 : clock
-    world(t)
+    if (!flight) world(t)
     const intro = state === 'ready'
     if (type === 'catch') {
       if (intro) {
@@ -755,7 +773,7 @@ function launch(spec, mode, colors, layout, createGameplay, headless = false) {
         g.scale(0.82, 0.82)
         g.translate(-210, -288)
       }
-      extra.draw(t, intro)
+      extra.draw(t, intro, state === 'play')
       g.restore()
     }
     for (const d of dust) {
@@ -765,7 +783,7 @@ function launch(spec, mode, colors, layout, createGameplay, headless = false) {
     g.globalAlpha = 1
     if (flash > 0 && !reduced.matches) rect(0, 0, W, H, '#ff71752e')
     if (tipLeft > 0 && state === 'play')
-      text(tip, 210, ['maze', 'warehouse'].includes(type) ? 489 : 548, 18, paper)
+      text(tip, 210, flight ? 143 : ['maze', 'warehouse'].includes(type) ? 489 : 548, 18, paper)
     if (state === 'paused' || state === 'won' || state === 'lost') {
       rect(0, 0, W, H, ink + '72')
       if (state === 'won') {
@@ -1037,6 +1055,8 @@ function launch(spec, mode, colors, layout, createGameplay, headless = false) {
     extra = createGameplay({
       type,
       spec,
+      flight,
+      context: g,
       layout,
       rand,
       pick,
@@ -1551,98 +1571,111 @@ launch(...[{"mode":"catch","title":"潮汐收信人","theme":"tide","goal":7,"li
   }
 
   if (type === 'channel') {
+    const { altitudes, radius } = spec.flight
     let lane = 1,
-      target = course?.[0] ?? 1,
+      level = 0,
+      x = 0,
+      y = 0,
+      bank = 0,
+      pitch = 0,
+      elapsed = 0,
       progress = 0,
-      wave = 0
-    const choose = (x) => (lane = clamp(floor(x / 140), 0, 2))
+      wave = 0,
+      flash = 0
+    const horizontal = (i) => (i - 1) * 2.86
+    const altitude = (i) => i * 2.52
+    const names = ['左', '中', '右']
+    let nextLane = 1
+    const targets = []
+    function gate(i) {
+      if (course) nextLane = course[i % course.length]
+      else if (i > 0) nextLane = (nextLane + pick(2) + 1) % 3
+      const h = altitudes[i % altitudes.length]
+      return { x: horizontal(nextLane), y: altitude(h), lane: nextLane, level: h }
+    }
+    for (let i = 0; i < 3; i++) targets.push(gate(i))
+    function choose(x, y) {
+      lane = clamp(floor((x - 12) / 132), 0, 2)
+      level = Number(y < 280 || (y >= 478 && y < 526))
+    }
+    function update(dt) {
+      const beforeX = x,
+        beforeY = y
+      const ease = 1 - Math.exp(-8.5 * dt)
+      x += (horizontal(lane) - x) * ease
+      y += (altitude(level) - y) * ease
+      bank += (-clamp(((x - beforeX) / dt) * 0.044, -0.65, 0.65) - bank) * (1 - Math.exp(-12 * dt))
+      pitch += (clamp(((y - beforeY) / dt) * 0.034, -0.38, 0.38) - pitch) * (1 - Math.exp(-11 * dt))
+      elapsed += dt
+      flash = max(0, flash - dt * 2.9)
+      const step = dt / 1.48
+      progress += step
+      if (progress < 1) return
+      // Check the plane's centre at the exact Z crossing, not at the input destination.
+      const u = clamp(1 - (progress - 1) / step, 0, 1)
+      const dx = beforeX + (x - beforeX) * u - targets[0].x,
+        dy = beforeY + (y - beforeY) * u - targets[0].y
+      const distance = hypot(dx, dy)
+      if (distance < radius * 0.67) {
+        point(210 + x * 28, 421 - y * 26)
+        say(distance < 0.24 ? '精准穿环' : '穿环成功')
+        flash = 1
+      } else miss(210 + x * 28, 421 - y * 26)
+      wave++
+      progress -= 1
+      targets.shift()
+      targets.push(gate(wave + 2))
+    }
     return {
       tap: choose,
-      key(k) {
-        if (k === 'ArrowLeft') lane = max(0, lane - 1)
-        if (k === 'ArrowRight') lane = min(2, lane + 1)
+      move: choose,
+      key(key) {
+        if (key === 'ArrowLeft') lane = max(0, lane - 1)
+        if (key === 'ArrowRight') lane = min(2, lane + 1)
+        if (key === 'ArrowUp') level = 1
+        if (key === 'ArrowDown') level = 0
       },
-      update(dt) {
-        progress += dt / 1.48
-        if (progress < 1) return
-        if (lane === target) point(210 + (lane - 1) * 115, 426)
-        else miss(210 + (lane - 1) * 115, 426)
-        target = course ? course[++wave % course.length] : (target + pick(2) + 1) % 3
-        progress -= 1
-      },
-      draw(t, intro) {
-        // Perspective divide in camera space, with an animated depth grid.
-        const horizon = 185,
-          project = (x, y, z) => [210 + (125 * x) / z, horizon + (125 * y) / z]
-        dot(210, horizon, 47, sun)
-        for (let i = 0; i < 6; i++) rect(160, horizon + i * 8, 100, 2 + i * 0.9, sky2)
-        path(
-          [
-            [0, horizon],
-            [420, horizon],
-            [420, 546],
-            [0, 546],
-          ],
-          ink + 'a5',
-        )
-        for (let i = -8; i <= 8; i++) path([project(i, 2, 30), project(i, 2, 0.7)], accent + '62', 1.1)
-        for (let i = 0; i < 15; i++) {
-          const z = 0.7 + (i + 1 - ((intro ? t * 0.72 : progress * 3) % 1)) * 0.48
-          const [x, y] = project(0, 2, z)
-          path(
-            [
-              [0, y],
-              [420, y],
-            ],
-            accent + '50',
-            1,
-          )
+      update,
+      draw(t, intro, playing) {
+        const target = targets[0]
+        const state = {
+          intro,
+          x,
+          y,
+          roll: bank,
+          pitch,
+          elapsed: intro ? t : elapsed,
+          targets,
+          progress,
+          flight: (wave + progress) * 20,
+          flash,
         }
-        const depth = 1 + 5 * (1 - (intro ? 0.62 : progress))
-        const [gx, gy] = project(target - 1, 2, depth),
-          scale = 1 / depth
-        path(
-          [
-            [gx - 56 * scale, gy],
-            [gx - 56 * scale, gy - 116 * scale],
-            [gx + 56 * scale, gy - 116 * scale],
-            [gx + 56 * scale, gy],
-          ],
-          gold,
-          4 + 6 * scale,
-        )
-        star(gx, gy - 53 * scale, 24 * scale)
-        const x = 210 + (lane - 1) * 125,
-          y = 418
-        path(
-          [
-            [x - 55, y + 20],
-            [x - 15, y - 5],
-            [x, y - 56],
-            [x + 15, y - 5],
-            [x + 55, y + 20],
-            [x, y + 9],
-          ],
-          paper,
-        )
-        path(
-          [
-            [x - 12, y - 5],
-            [x, y - 31],
-            [x + 12, y - 5],
-          ],
-          sky2,
-        )
-        for (const d of [-1, 1])
-          path(
-            [
-              [x + d * 9, y + 16],
-              [x + d * 9, y + 38 + 4 * sin(t * 9)],
-            ],
-            accent,
-            6,
-          )
-        describe('航道 ' + (lane + 1) + '，金门 ' + (target + 1))
+        const ring = api.flight.show(api.context, state)
+        if (!playing) return
+        const next = names[target.lane] + (target.level ? '上' : '下')
+        const selected = names[lane] + (level ? '上' : '下')
+        describe('当前 ' + selected + '，下一门 ' + next + '，第 ' + (wave + 1) + ' 环')
+        rect(127, 69, 166, 37, '#0e193fbd', 18)
+        text('下一门  ' + next + '  ·  ' + (wave + 1), 210, 87, 17, gold)
+        rect(133, 110, 154, 4, '#ffffff53', 2)
+        rect(133, 110, 154 * progress, 4, gold, 2)
+        if (ring.x < 4 || ring.x > 416)
+          text(ring.x < 4 ? '◀' : '▶', ring.x < 4 ? 21 : 399, clamp(ring.y, 150, 447), 28, gold)
+        for (let l = 0; l < 2; l++)
+          for (let i = 0; i < 3; i++) {
+            const left = 14 + i * 132,
+              top = 481 + (1 - l) * 47
+            const goal = target.lane === i && target.level === l,
+              here = lane === i && level === l
+            rect(left, top, 128, 42, goal ? gold : here ? accent : '#1018319c', 10)
+            text(
+              (goal ? '✦ ' : '') + names[i] + (l ? '上' : '下') + (here ? ' · 飞机' : ''),
+              left + 64,
+              top + 21,
+              here || goal ? 16 : 14,
+              here || goal ? ink : paper,
+            )
+          }
       },
     }
   }
@@ -2394,5 +2427,5 @@ launch(...[{"mode":"catch","title":"潮汐收信人","theme":"tide","goal":7,"li
     }
   }
   return null
-}))
+}),false,(null))
 </script></body></html>

@@ -36,6 +36,11 @@ def show(launch, path, args, stdin):
     def run(event=None):
         try:
             process = launch(path, shlex.split(fields[0].get()), fields[1].get().encode(), alert)
+            if process.resume_at is not None:
+                from cocoa_window import CocoaWindow
+                pane.destroy()
+                CocoaWindow(root, process)
+                return
             status.set(f"程序已退出  ·  {process.status}")
             message = (process.stdout + process.stderr).decode("utf-8", "replace")
         except (ValueError, UcError, OSError) as exc:

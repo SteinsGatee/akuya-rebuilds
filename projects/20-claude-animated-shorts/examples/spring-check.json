@@ -1,0 +1,124 @@
+{
+  "width": 360,
+  "height": 640,
+  "codec": "h264",
+  "seconds": 56,
+  "fps": 24,
+  "frames": 1344,
+  "audio": "aac",
+  "audioSeconds": 56,
+  "shots": [
+    {
+      "shot": 1,
+      "frames": 96,
+      "still": 0,
+      "flat": 0,
+      "delta": 1.593,
+      "review": false
+    },
+    {
+      "shot": 2,
+      "frames": 96,
+      "still": 0,
+      "flat": 0,
+      "delta": 0.881,
+      "review": false
+    },
+    {
+      "shot": 3,
+      "frames": 96,
+      "still": 0,
+      "flat": 0,
+      "delta": 3.097,
+      "review": false
+    },
+    {
+      "shot": 4,
+      "frames": 96,
+      "still": 0,
+      "flat": 2,
+      "delta": 5.402,
+      "review": false
+    },
+    {
+      "shot": 5,
+      "frames": 96,
+      "still": 0,
+      "flat": 0,
+      "delta": 0.561,
+      "review": false
+    },
+    {
+      "shot": 6,
+      "frames": 96,
+      "still": 0,
+      "flat": 2,
+      "delta": 2.684,
+      "review": false
+    },
+    {
+      "shot": 7,
+      "frames": 96,
+      "still": 0,
+      "flat": 0,
+      "delta": 0.852,
+      "review": false
+    },
+    {
+      "shot": 8,
+      "frames": 96,
+      "still": 0,
+      "flat": 2,
+      "delta": 3.544,
+      "review": false
+    },
+    {
+      "shot": 9,
+      "frames": 96,
+      "still": 0,
+      "flat": 0,
+      "delta": 0.939,
+      "review": false
+    },
+    {
+      "shot": 10,
+      "frames": 96,
+      "still": 0,
+      "flat": 0,
+      "delta": 1.013,
+      "review": false
+    },
+    {
+      "shot": 11,
+      "frames": 96,
+      "still": 0,
+      "flat": 3,
+      "delta": 2.36,
+      "review": false
+    },
+    {
+      "shot": 12,
+      "frames": 96,
+      "still": 0,
+      "flat": 2,
+      "delta": 4.192,
+      "review": false
+    },
+    {
+      "shot": 13,
+      "frames": 96,
+      "still": 0,
+      "flat": 0,
+      "delta": 0.634,
+      "review": false
+    },
+    {
+      "shot": 14,
+      "frames": 96,
+      "still": 0,
+      "flat": 2,
+      "delta": 3.351,
+      "review": false
+    }
+  ]
+}

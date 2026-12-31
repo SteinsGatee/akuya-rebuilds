@@ -1,16 +1,17 @@
 ---
 name: lantern-stories
-description: Turn an original short story into timed shots, a Three.js scene, a contact sheet and a vertical MP4 with the Lantern Stories project. Use for storyboard drafting, editing and deterministic rendering.
+description: Turn an original screenplay into animated short films with editable timed shots, multi-character cels, Three.js environments, local Foley, voiceover mixing, review sheets and vertical MP4 delivery.
 ---
 
-# 灯岛短片创作
+# 灯岛短片工作流
 
-从本文件所在目录工作。参考 `examples/lighthouse.json` 和 `README.md` 的字段表。输出使用新的文件名，保留用户原片和分镜。
+从本文件所在目录运行命令，保留原稿。先读 [剧本文字](examples/spring.txt)、[分镜字段](README.md) 和 [组合示例](examples/spring.json)。
 
-1. 把用户的故事提炼成一次可见变化。写清角色最想做的事、阻碍、选择和结果。每个镜头只交代一个变化。
-2. 先列秒数和短字幕，短句留给表情和动作停顿。总时长以各镜头的 `round(seconds * fps)` 之和除以帧率为准。无对白可以留空字幕。
-3. 如果故事发生在灯岛，直接写新的 JSON。小灯匠站在 `[1, 0.135, 1.31]`，眼睛高约 1.6。灯室中心在 `[-1.28, 5.04, -0.55]`，小船从 `[7.9,-0.46,-7.1]` 驶向 `[5.47,-0.46,0.15]`。相邻镜头的星星和船只进度应衔接。建立镜头先看全景，角色决定时切近景，重要动作给手和脸留空间。
-4. 用户需要不同场景时，在 `stage.js` 增加独立建模与动作函数，在 `timeline.js` 装入对应动作名。按帧求关节、视线和镜头坐标，保持同一帧反复渲染的结果一致。原角色、布景和分镜不要被覆盖。
-5. 运行 `node render.mjs my-story.json my-board.png 288`，打开图检视每个中间帧。注意角色眼睛有没有被道具挡住，船和地平线有没有出画，字幕在手机尺寸能否读清。
-6. 调整后执行 `node render.mjs my-story.json my-movie.mp4 540`。用 `ffprobe -v error -show_entries stream=codec_name,width,height,duration,nb_frames -of json my-movie.mp4` 核对帧数和时长，另查剪切点前后画面。
-7. 交付分镜、预览图与静音 MP4。不要把尚未渲染的 JSON 当做成片。网页可通过 `npm run dev` 启动，适合让用户试改字幕、动作和节奏。
+1. 把故事整理成可见的变化。约一分钟的短片可先写 12–15 个镜头，每镜 3–5 秒。开场要让观众知道角色想做什么，最后一镜交代结果。台词不要复述已经能看到的动作。
+2. 用 `# 片名` 和 `@名字 造型 #颜色` 定义角色。每行按 `场景 | 秒数 | 景别 | 演员 动作 道具 | 拟音 | 字幕` 安排。多位演员用逗号分隔。执行 `node draft.mjs story.txt draft.json` 得到初稿。
+3. 细化角色的起止 XYZ、朝向、手持物和说话者。焦点人物保持在画面中间三分之二。让角色说话时再设置 `speaker`。需要角色交接物品时，切镜两侧分别核对持有者。演员靠前时增大 Z，避免花盆、栏杆挡住脸。
+4. 在 `scenes` 创建或复用场景，修改天气、照明和道具。对于现有组件无法表达的世界与角色，在 `theatre.js`、`cast.js` 增加绘制逻辑和 `script.js` 选项。灯塔专用故事另见 `stage.js`。所有姿态和粒子按时间求值，确保可后退逐帧检查。
+5. 执行 `node render.mjs draft.json shots.png 162 --edges`，检查每个镜头初段、中段和末段。调整物体遮挡、字幕留白、主体进出画面时机。局部修改可用 `--shot 4` 单独渲染，或在 PNG 输出时用 `--still 90` 精确定位。
+6. 为需要的镜头添加脚步、蒸汽、纸张等环境拟音。用户提供的旁白通过 `--narration voice.wav` 混入，按全片绝对时间对齐。macOS 可使用 `node narrate.mjs draft.json voice.wav Tingting` 做本机试读。最终检查字幕长度和实际听感。
+7. `node render.mjs draft.json story.mp4 540` 输出竖屏短片。单镜成片可用 `assemble.mjs` 按顺序拼接。最后执行 `node audit.mjs draft.json story.mp4`，检查帧数、时长、音轨和低变化镜头。剪切点的淡出或有意停顿要结合原剧本判断。
+8. 交付可重开的 JSON、预览图、字幕与视频。说明用到了哪些本地旁白文件，便于下次重渲染。

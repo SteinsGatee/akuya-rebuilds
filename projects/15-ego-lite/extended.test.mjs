@@ -150,3 +150,30 @@ test('MCP batch returns the final page and exposes no general scripting primitiv
   assert.equal(list.result.tools.some(t=>/eval|password|storage|cookie/.test(t.name)),false);
   assert.match(result.result.content[0].text,/广州 · 上午/);
 });
+
+test('direct functions run the receipt workflow, stay scoped and close the profile even on an error',async()=>{
+  const {withSpace}=await import('./api.mjs');
+  const {verifyOrder}=await import('./examples/receipt.mjs');
+  createSpace('library',[url]);
+  let previous;
+  const proof=await withSpace('library',async browser=>{
+    assert.equal(browser.context,undefined);
+    assert.equal(browser.evaluate,undefined);
+    const result=await verifyOrder(browser,url);
+    const tabs=await browser.tabs();
+    assert.equal(tabs.length,1);
+    previous=browser.tab(tabs[0].tab);
+    assert.equal((await previous.screenshot()).subarray(1,4).toString(),'PNG');
+    await assert.rejects(previous.navigate(main),/授权/);
+    return result;
+  });
+  assert.equal(readFileSync(proof.files[0],'utf8'),'sku,quantity\nPaper-12,3\n');
+  assert.ok(readFileSync(proof.files[1]).length>128);
+  await assert.rejects(previous.read(),/已关闭/);
+  await assert.rejects(withSpace('library',async browser=>{
+    const page=await browser.open(url);
+    assert.match((await page.read()).text,/杭州 · 下午/);
+    throw Error('controlled failure');
+  }),/controlled failure/);
+  await withSpace('library',async browser=>assert.equal((await browser.tabs()).length,0));
+});

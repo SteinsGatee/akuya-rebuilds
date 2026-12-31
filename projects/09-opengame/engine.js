@@ -1,5 +1,5 @@
 // Standalone browser source. No imports, network, time-dependent seeds or assets.
-export function launch(spec, mode, colors, layout, createGameplay, headless = false) {
+export function launch(spec, mode, colors, layout, createGameplay, headless = false, makeFlight) {
   const $ = (selector) => document.querySelector(selector)
   const screen = headless ? null : $('#stage'),
     canvas = headless ? null : $('canvas'),
@@ -51,6 +51,21 @@ export function launch(spec, mode, colors, layout, createGameplay, headless = fa
   }
   const speed = spec.speed / 100
   const reduced = headless ? { matches: true } : matchMedia('(prefers-reduced-motion: reduce)')
+  let flight
+  if (type === 'channel' && !headless) {
+    try {
+      flight = makeFlight(spec, canvas, reduced.matches)
+    } catch (error) {
+      $('#prompt').textContent = error.message
+      $('#play').hidden = true
+      screen.dataset.state = 'unavailable'
+      return
+    }
+    screen.dataset.renderer = 'webgl2'
+    window.addEventListener('pagehide', (event) => {
+      if (!event.persisted) flight.dispose()
+    })
+  }
   const dirs = [
     [0, -1],
     [1, 0],
@@ -620,7 +635,7 @@ export function launch(spec, mode, colors, layout, createGameplay, headless = fa
   }
   function draw() {
     const t = reduced.matches ? 0 : clock
-    world(t)
+    if (!flight) world(t)
     const intro = state === 'ready'
     if (type === 'catch') {
       if (intro) {
@@ -702,7 +717,7 @@ export function launch(spec, mode, colors, layout, createGameplay, headless = fa
         g.scale(0.82, 0.82)
         g.translate(-210, -288)
       }
-      extra.draw(t, intro)
+      extra.draw(t, intro, state === 'play')
       g.restore()
     }
     for (const d of dust) {
@@ -712,7 +727,7 @@ export function launch(spec, mode, colors, layout, createGameplay, headless = fa
     g.globalAlpha = 1
     if (flash > 0 && !reduced.matches) rect(0, 0, W, H, '#ff71752e')
     if (tipLeft > 0 && state === 'play')
-      text(tip, 210, ['maze', 'warehouse'].includes(type) ? 489 : 548, 18, paper)
+      text(tip, 210, flight ? 143 : ['maze', 'warehouse'].includes(type) ? 489 : 548, 18, paper)
     if (state === 'paused' || state === 'won' || state === 'lost') {
       rect(0, 0, W, H, ink + '72')
       if (state === 'won') {
@@ -984,6 +999,8 @@ export function launch(spec, mode, colors, layout, createGameplay, headless = fa
     extra = createGameplay({
       type,
       spec,
+      flight,
+      context: g,
       layout,
       rand,
       pick,

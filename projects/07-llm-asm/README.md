@@ -1,6 +1,6 @@
 # 07 · 汇编推理、GGUF 实机模型和裸机启动
 
-可以直接读取本地 Qwen2、Qwen3 稠密 GGUF，或把一份自训的微型模型装进 BIOS 镜像。两条路径都能在没有 NVIDIA 显卡的机器上运行。
+同一份稠密 Qwen2、Qwen3 GGUF 可以在桌面命令行和裸机虚拟机运行。还有一个小型 BIOS 键盘示例。三种方式都只用 CPU。
 
 ## 用自己的 GGUF 生成文字
 
@@ -63,6 +63,72 @@ python3 verify_qwen.py model.gguf --port 8081
 | 同一份 1.5B 权重，默认批量预填和重排权重 | 62/64 | 64/64 | 0.0350 |
 | [Qwen3-0.6B Q8_0](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/tree/23749fefcc72300e3a2ad315e1317431b06b590a)，单词元预填，不重排权重 | 63/64 | 64/64 | 0.0186 |
 
+## 把 GGUF 交给裸机运行
+
+不用下载模型。下面的命令生成两份有真实量化权重的小模型，再让 QEMU 直接启动一个 64 位客体。它无需 Linux、Python、C 运行库或磁盘镜像。主机端用 Python 生成输入词号，客体自己解析 GGUF 目录、读取权重、计算注意力、选取下一词并拼出文本。
+
+在 x86-64 Linux 上需要 GCC、GNU ld、NASM、Python 和 QEMU。Ubuntu 可以安装 `build-essential nasm qemu-system-x86 seabios`。在 Mac 上交叉编译还需要 Clang 和 LLVM 的 `ld.lld`。
+
+```sh
+python3 -m pip install -r requirements.txt
+sh build-qwen.sh
+sh bare/build.sh
+python3 tinygg.py
+python3 bare.py build/qwen2.gguf moon --verify
+python3 bare.py build/qwen3.gguf 春 --verify
+```
+
+预期结果分别是 `light` 和“天”。每行 `TOKEN` 包含词号和最高分的 FP32 位表示，`TEXT` 是客体输出的字节，`--verify` 在关机后独立运行桌面解码器并核对全部词号，附上最高分的最大绝对差。
+
+| 从 [训练对](examples/complete.tsv) 生成的示例 | 参数 | 文件大小 | 矩阵格式 |
+| --- | ---: | ---: | --- |
+| `build/qwen2.gguf` | 1,313,536 | 854,144 B | Q4_K、Q6_K |
+| `build/qwen3.gguf` | 131,648 | 147,072 B | Q8_0 |
+
+[tinygg.py](tinygg.py) 固定两个随机初始化的 Transformer 块，用最小二乘拟合输出层，再把输出层一起量化。它们用来学习短词续写，和官方预训练模型是两组独立测试。可用 `python3 tinygg.py --pairs 自己的样例.tsv` 替换训练集。每行写前缀、一个制表符和目标后缀。测试还会改用 `moon → stone` 训练，确认同一内核随模型改变输出。
+
+### 改用 UEFI 启动
+
+先按上面的命令生成 GGUF。UEFI 额外需要 Clang、`lld-link` 和 OVMF，Ubuntu 可安装 `clang lld ovmf`。默认在 `/usr/share/OVMF` 下寻找一对 `OVMF_CODE_4M.fd`、`OVMF_VARS_4M.fd`。如果固件在其他目录，设置环境变量 `OVMF_DIR` 指向那一层。
+
+```sh
+sh bare/build-efi.sh
+python3 bare.py build/qwen2.gguf moon --uefi --verify
+python3 bare.py build/qwen3.gguf 春 --uefi --verify
+```
+
+[UEFI 入口](bare/efi.inc) 编译为 PE32+ 应用 `BOOTX64.EFI`。每次启动临时创建一份变量存储和一个只读的虚拟 EFI 系统分区。OVMF 从标准位置 `EFI/BOOT/BOOTX64.EFI` 加载程序，程序用固件服务分配内存，通过 QEMU 的 `fw_cfg` 只读数据项取得模型和词号，再调用 `ExitBootServices`。日志出现 `ExitBootServices OK` 后才开始解析 GGUF 和推理。引导器仅面向 QEMU，整个过程不需要管理员权限，不会读写实体启动设备或宿主启动设置。
+
+### Multiboot 启动链与共用解码器
+
+[Multiboot 启动代码](bare/entry.asm) 从 32 位模式建立页表并进入长模式。[客体](bare/kernel.c) 从启动模块读取普通 GGUF v2/v3 文件，按元数据和张量维数分配工作区。和桌面版共用 [decoder.h](decoder.h)、[quant.h](quant.h) 及 [kernels.asm](kernels.asm)。这条路径使用单核、FP32 KV 和贪心解码。用 `-n` 选择 1–256 个生成词元，输入最多 1,024 个词元。模型、KV 和工作区合计上限为 2 GiB。启动器不挂载磁盘，不联网。
+
+熟悉 QEMU 的读者也可以直接执行下列命令。示例采用字节词表，109、111、111、110 是 `moon` 的四个输入词号。出现 `DONE` 后调试设备返回 33，表示本次正常退出。
+
+```sh
+qemu-system-x86_64 -accel tcg -cpu max -m 96 -display none -nic none \
+  -kernel build/qwen.mb -initrd build/qwen2.gguf \
+  -append 'ids=109,111,111,110 count=8' -debugcon stdio \
+  -device isa-debug-exit,iobase=0xf4,iosize=1 -no-reboot
+```
+
+也能把模型参数换成自己的 GGUF，例如 `python3 bare.py model.gguf "The capital of France is" -n 1 --verify`。大模型由 QEMU 软件仿真，宜先生成一个词。硬件浮点与模拟浮点有细微分数差别，接近并列的候选可能交换位置。
+
+### 冷启动实测
+
+在 Apple M3 Pro 上以 QEMU 11.2.0 仿真单核 x86-64，真实模型直接使用本机的 DeepSeek-R1-Distill-Qwen-1.5B Q4_K_M 文件。主机端和客体均读原始量化权重，不转换为另一份分数文件。短模型的核对包含结束词元。
+
+| 引导 | GGUF | 输入 | 客体续写 | 与桌面一致的词号 | 最高分最大绝对差 |
+| --- | --- | --- | --- | ---: | ---: |
+| Multiboot | 自训 Qwen2，Q4_K 与 Q6_K | `sea` | `shell` | 6/6 | 0.00000239 |
+| Multiboot | 自训 Qwen3，Q8_0 | `rain` | `bow` | 4/4 | 0 |
+| UEFI | 自训 Qwen2，Q4_K 与 Q6_K | `moon` | `light` | 6/6 | 0.00000095 |
+| UEFI | 自训 Qwen3，Q8_0 | 春 | 天 | 4/4 | 0.00000048 |
+| Multiboot | 1.5B，28 层 | `The capital of France is` | ` Paris` | 1/1，ID 12095 | 0.133833 |
+| UEFI | 1.5B，28 层 | `The capital of France is` | ` Paris` | 1/1，ID 12095 | 0.133833 |
+
+最后两行只测首词，主机传入 6 个词号。两条引导路径都解析出宽度 1,536 和词表 151,936，最高分的 FP32 位表示均为 `413be1be`。包含启动、推理和桌面核验，Multiboot 单次实测约 40 秒，UEFI 约 37 秒。模拟器在主机上的最大常驻内存分别约 2.01 和 2.03 GiB。仓库自动测试使用本地生成的小模型，大模型由使用者自行提供。
+
 ## 自训一个能从 BIOS 启动的模型
 
 一份 NASM 推理程序，两种启动方式。输入 `sea`，Linux 可执行文件会接着写出 `sea carries a blue boat`。启动镜像默认用 `sky` 开头，电脑进入 64 位模式后自己算出 `sky carries a red kite`。换掉训练语料，结果也会变。
@@ -114,7 +180,7 @@ python3 emulate.py maple
 | [linux.asm](linux.asm) | 直接写出带独立代码、工作区的 ELF64 文件，使用系统调用输出和退出 |
 | [bios.asm](bios.asm) | 通过 BIOS 读盘和接收键盘输入，建立页表，切换到 64 位模式，写 VGA 和调试口 |
 
-默认模型只有 3,072 个参数、16 个通道、32 个位置，用于观察训练、组装、推理和启动的全过程。它学习这份小语料，未加载 Qwen 权重，也不依赖独立显卡。汇编用重复平方近似 softmax 中的指数，Python 训练使用标准指数，接近并列的候选字有可能不同。
+这个 BIOS 键盘示例的模型只有 3,072 个参数、16 个通道、32 个位置，用于观察训练、组装、推理和启动的全过程。它学习这份小语料，未加载 Qwen 权重，也不依赖独立显卡。汇编用重复平方近似 softmax 中的指数，Python 训练使用标准指数，接近并列的候选字有可能不同。
 
 测试逐行比较 NumPy 和汇编结果，检查未训练的前缀、无效输入、有限差分梯度和启动镜像输出。安装 `qemu-system-x86_64` 时还会完整引导 BIOS 两次，分别检查无人输入的自动演示和虚拟键盘输入、退格、回车。在 Linux x86-64 上额外执行原生 ELF。思路来自 [llm.asm](https://github.com/alesha-pro/llm.asm)，语料、训练器和汇编实现均独立编写。
 
@@ -128,6 +194,7 @@ python3 emulate.py maple
 | 汇编计算和并行推理 | SSE2 整数点积、向量更新，线程池分行、按需重用前缀 | x86 汇编与原生 C 均执行真实 1.5B 权重 | C/Python 参与调度与分词，未做到全流程纯汇编 |
 | 训练 | 自训微型 Transformer，新增真实模型监督分类头 | 有限差分核对梯度，检查训练与保存后重载 | 分类训练冻结主模型，未实现大模型全量训练 |
 | 本地流式 API | 文本、多轮消息、同步和 SSE 响应 | 本机 HTTP 验证流式/非流式一致、超长请求拒绝 | 单会话串行执行，未实现连续批处理或跨会话分页 |
-| 裸机启动、显卡与应用运行 | 保留 BIOS 键盘输入、64 位 CPU 推理、VGA 输出 | QEMU 两次冷启动，验证超时与按键 | 裸机使用微型模型，未实现 UEFI、SM86/SM89 GPU、裸机网络和应用热更新 |
+| 裸机 CPU 推理 | Multiboot 与 UEFI 两种入口，独立解析 GGUF，复用桌面量化算子与 KV 缓存 | 两份小模型冷启动、中文续写、换权重、异常模块与真实 1.5B 首词 | 单核贪心解码，输入分词在主机完成，未实现裸机并发或完整对话界面 |
+| 引导、显卡与应用运行 | 另有 BIOS 键盘输入、64 位 CPU 推理、VGA 输出 | QEMU 两次 BIOS 冷启动，验证超时与按键 | UEFI 路径使用 QEMU 专用输入，未实现 SM86/SM89 GPU、裸机网络和应用热更新 |
 
-容器和量化布局参考 [GGUF 规范](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md) 与 [GGML 块定义](https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-common.h)。
+启动相关接口参考 [QEMU Multiboot 加载器](https://github.com/qemu/qemu/blob/master/hw/i386/multiboot.c)、[QEMU 固件配置设备](https://www.qemu.org/docs/master/specs/fw_cfg.html) 和 [EDK II 的 UEFI 服务表](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiSpec.h)。容器和量化布局参考 [GGUF 规范](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md) 与 [GGML 块定义](https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-common.h)。

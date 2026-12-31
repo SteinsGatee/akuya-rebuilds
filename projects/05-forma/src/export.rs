@@ -6,7 +6,7 @@ use std::{
 };
 
 impl Part {
-    fn obj(&self, mut dst: impl Write) -> io::Result<()> {
+    pub fn obj(&self, mut dst: impl Write) -> io::Result<()> {
         writeln!(dst, "# Cutplane | millimetres")?;
         for [x, y, z] in &self.points {
             writeln!(dst, "v {x} {y} {z}")?
@@ -18,7 +18,7 @@ impl Part {
         Ok(())
     }
 
-    fn stl(&self, mut dst: impl Write) -> io::Result<()> {
+    pub fn stl(&self, mut dst: impl Write) -> io::Result<()> {
         dst.write_all(&[0; 80])?;
         dst.write_all(&(self.faces.len() as u32).to_le_bytes())?;
         for f in &self.faces {
@@ -50,7 +50,7 @@ impl Part {
         Ok(image)
     }
 
-    fn preview(&self) -> io::Result<Vec<u8>> {
+    pub fn preview(&self) -> io::Result<Vec<u8>> {
         render(&self.points, &self.faces, None, [0.76, -1.15, 1.06])
     }
 }

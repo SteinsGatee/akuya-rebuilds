@@ -289,6 +289,8 @@ def run(args):
             video = video.replace(args.out / "capture.mkv")
         info = inspect(video)
         args.window = section(info, args.start, args.end, args.chapter)
+        if args.plan and (args.find or args.reference):
+            raise ValueError("工程已锁定时间段。想重新检索，请去掉 --plan。")
         if args.plan and args.window:
             raise ValueError("工程已提供剪辑时间，不能再选择分析范围。")
         plan = json.loads(args.plan.read_text(encoding="utf-8")) if args.plan else {}
@@ -307,7 +309,7 @@ def run(args):
             clips = [c for c in plan["clips"] if c.get("keep", True)]
         else:
             clips = choose(video, info, cues, args.length, args.count, args.keyword, args.model,
-                           window=args.window, vision=args.vision)
+                           window=args.window, vision=args.vision, query=args.find, reference=args.reference)
         check_plan(clips, info["duration"])
         if (args.translate or args.copy) and not cues:
             raise ValueError("请先提供字幕或启用转录。")
@@ -340,6 +342,9 @@ def parser():
     subtitles.add_argument("--transcribe", metavar="SIZE", help="用本地 whisper 命令转录，例如 small")
     subtitles.add_argument("--asr", help="用 faster-whisper 转录，填模型名或本机目录")
     p.add_argument("--model", help="用指定模型给字幕打分，默认连接本机 Ollama")
+    search = p.add_mutually_exclusive_group()
+    search.add_argument("--find", help="本机 CLIP 检索画面，建议用英文短语")
+    search.add_argument("--reference", type=Path, help="本机 CLIP 检索与参考图相似的画面")
     p.add_argument("--vision", help="指定多模态模型看抽样帧")
     p.add_argument("--translate", help="加一行译文，例如 英语")
     p.add_argument("--copy", action="store_true", help="使用模型生成标题和简介")

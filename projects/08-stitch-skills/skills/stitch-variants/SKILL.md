@@ -16,3 +16,5 @@ description: 设计 Google Stitch 单变量对照方案，比较两个 HTML 审�
 ```
 
 运行 `python3 scripts/compare.py old.json new.json`。若只要求改颜色而 `actionsRemoved` 非空，回到页面检查操作是否真的丢失。根据相同的用户目标对照截图和实际操作步数，说明取舍，保留能更好完成任务的版本。
+
+需要实际调用计划时运行 `python3 scripts/request.py spec.json`。提供 project、screen、api、mode、change。mode 为 edit 或 variants。后者可加 count（1 至 5）、aspect 和 preserve。v1 使用编辑或变体工具，v2 将原屏定位到 canvasNodeIds。读取请求并检查目标后再由获准的 MCP 客户端提交。

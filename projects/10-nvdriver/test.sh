@@ -4,6 +4,14 @@ python3 -m unittest -v test_nvprobe
 make all
 ./build/check
 ./build/workload
+if [ "$(uname -s)" = Darwin ]; then
+    if ./build/workload --metal; then
+        ./build/check --metal
+    else
+        code=$?
+        if [ "$code" -ne 77 ]; then exit "$code"; fi
+    fi
+fi
 ptxas=$(python3 - <<'PY'
 from pathlib import Path
 from sysconfig import get_path

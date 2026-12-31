@@ -148,9 +148,9 @@ def assets(item):
         return
     if isinstance(item.get("image"), str):
         data = base64.b64decode(item["image"], validate=True)
-        if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        if data.startswith(b"\x89PNG\r\n\x1a\n"):
             yield "png", data
-        elif data.startswith(b"\\xff\\xd8"):
+        elif data.startswith(b"\xff\xd8"):
             yield "jpg", data
         elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
             yield "webp", data

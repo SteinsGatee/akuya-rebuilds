@@ -9,6 +9,36 @@ from safetensors.numpy import save_file
 from tokenizers import Tokenizer
 
 from model import MINI
+from vision41 import weight_shapes
+
+
+def tiny_vision(text_dim=24, image_token_id=89):
+    """Return a complete config fragment and raw names for a deterministic small checkpoint."""
+    cfg = {
+        "image_token_id": image_token_id,
+        "text_config": {"hidden_size": text_dim},
+        "vision_config": {
+            "model_type": "deepseek_v41_vision",
+            "num_hidden_layers": 2,
+            "hidden_size": 16,
+            "num_attention_heads": 2,
+            "intermediate_size": 20,
+            "patch_size": 2,
+            "rope_theta": 10000,
+            "downsample_ratio": 3,
+            "max_image_tokens": 64,
+            "min_pixels": 0,
+            "max_wh_ratio": None,
+        },
+    }
+    rng = np.random.default_rng(416)
+    weights = {}
+    for name, shape in weight_shapes(cfg).items():
+        values = rng.standard_normal(shape).astype(np.float32) * 0.13
+        if "norm" in name:
+            values += 1
+        weights[name] = values
+    return cfg, weights
 
 
 def create(folder):
@@ -61,6 +91,13 @@ def create(folder):
         engram_head_dim=6,
         engram_max_ngram_size=3,
         engram_pad_token_id=2,
+        num_nextn_predict_layers=3,
+        dspark_block_size=5,
+        dspark_noise_token_id=3,
+        dspark_target_layer_ids=[3, 4, 5],
+        dspark_markov_rank=6,
+        dspark_n_routed_experts=3,
+        dspark_num_experts_per_tok=1,
     )
     metadata = dict(model_type="deepseek_v41", text_config=config, bos_token_id=1, eos_token_id=2)
     rng = np.random.default_rng(7)
@@ -79,8 +116,10 @@ def create(folder):
     linear("embed", size, d)
     linear("head", size, d)
     weight("norm.weight", d, constant=1)
-    for i in range(config["num_hidden_layers"]):
-        root = f"layers.{i}."
+    layers = config["num_hidden_layers"]
+    stages = config["num_nextn_predict_layers"]
+    for i in range(layers + stages):
+        root = f"layers.{i}." if i < layers else f"mtp.{i - layers}."
         tag = root + "self_attn."
         if i == 1:
             linear(root + "engram.embed", 256, 6)
@@ -112,14 +151,30 @@ def create(folder):
             linear(tag + "indexer.wq_b", 12, 9)
             linear(tag + "indexer.weights_proj", 2, d)
         tag = root + "mlp."
-        linear(tag + "gate", 4, d)
-        weight(tag + "gate.e_score_correction_bias", 4)
-        for name in ("experts.0", "experts.1", "experts.2", "experts.3", "shared_experts"):
+        experts = config["n_routed_experts" if i < layers else "dspark_n_routed_experts"]
+        linear(tag + "gate", experts, d)
+        weight(tag + "gate.e_score_correction_bias", experts)
+        for name in [f"experts.{j}" for j in range(experts)] + ["shared_experts"]:
             linear(tag + name + ".w1", 18, d)
             linear(tag + name + ".w2", d, 18)
             linear(tag + name + ".w3", 18, d)
+    linear("mtp.0.main_proj", d, d * len(config["dspark_target_layer_ids"]))
+    weight("mtp.0.main_norm.weight", d, constant=1)
+    tail = f"mtp.{stages - 1}."
+    rank = config["dspark_markov_rank"]
+    weight(tail + "norm.weight", d, constant=1)
+    linear(tail + "markov_head.embed", size, rank)
+    linear(tail + "markov_head.head", size, rank)
+    linear(tail + "confidence_head.proj", 1, d + rank)
     if (folder / "model.safetensors").exists():
         raise FileExistsError(folder)
+    # Keep the image sentinel outside the tiny text vocabulary. On the forward
+    # pass each placeholder is replaced by a vector, never an embedding lookup.
+    visual, params = tiny_vision(d, image_token_id=size)
+    metadata.update({k: v for k, v in visual.items() if k != "text_config"})
+    tensors.update(params)
+    for i in range(layers):
+        weight(f"layers.{i}.mlp.gate.bias_vl", config["n_routed_experts"])
     save_file(tensors, folder / "model.safetensors")
     (folder / "config.json").write_text(json.dumps(metadata, indent=2))
     shutil.copy(MINI / "tokenizer.json", folder / "tokenizer.json")

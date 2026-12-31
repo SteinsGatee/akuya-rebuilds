@@ -113,7 +113,7 @@ try {
   await button('删除').tap()
   await button('镜头 7').waitFor({ state: 'detached' })
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  const file = page.locator('input[type=file]')
+  const file = page.locator('input[accept=".json"]')
   await file.setInputFiles({
     name: 'trial.json',
     mimeType: 'application/json',

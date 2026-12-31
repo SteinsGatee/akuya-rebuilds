@@ -49,6 +49,30 @@ python3 test_ssh.py
 
 SSH 测试只接受启动示例的固定命令，主机密钥、客户密钥和配置均在临时目录。Mac 的图形测试在含 Tk 的 Python 环境下可用 `SEAT_GUI_TEST=1 python3 -m unittest -v test_bridge`，Windows 默认就会执行。
 
+## 在本机打开 Objective-C 记事窗口
+
+[DeskNote.m](examples/DeskNote.m) 是一个使用 AppKit 和 Objective-C 运行时的 Mac 程序。它创建一个窗口和 9 个控件，支持输入中文、去掉两端空格、把英文字母转成大写、保存、清空和读回。文件名固定为 `desknote.txt`。
+
+在 Apple 芯片 Mac 上用 Clang 编译一次。把生成的单个 `build/DeskNote` 文件复制到 Windows 上这个项目的 `build` 目录即可，无需复制任何系统框架。后两条命令在 Windows 上都可以用 `python` 代替 `python3`。图形窗口需要含 Tk 的 Python。
+
+```sh
+sh examples/build-note.sh
+python3 -m pip install -r requirements.txt
+python3 wsm.py build/DeskNote
+```
+
+1. 输入 `orbit 星桥`，回车保存。
+2. 点“转大写”，会看到 `ORBIT 星桥`。用 Ctrl+S（Mac 为 ⌘S）保存。
+3. 点“清空”后再点“读回”，文字会恢复。取消“自动去除首尾空格”再试一次。
+
+在这个独立运行时里文件只在当前进程内保留。要保存到本机的指定位置，改用 [第 16 项的文件服务](../16-xnulinux#用桌面记事应用验证文件服务)。
+
+### 这一个窗口是怎么跑起来的
+
+[appkit.py](appkit.py) 读取类引用与 Objective-C 选择器，接收窗口尺寸、控件位置、文本和 target/action 注册信息。[cocoa_window.py](cocoa_window.py) 根据这些信息创建宿主控件。Mac 代码进入 `NSApplication.run` 时暂停，收到事件后在同一个 CPU 和内存里执行客户程序注册的方法地址。关窗后从原调用点返回。转换、保存、清空和读取的逻辑都在 Mach-O 内。
+
+`sh test.sh` 在 Mac 编译样例，在独立临时目录让原生 AppKit 和仿真运行时执行相同的七步操作，逐字节核对显示文字和最终文件。联动测试可通过 `(cd ../16-xnulinux && sh test_gui.sh)` 执行，使用同一份 Mac 可执行文件检查 Win32 或 POSIX 的 C 调用服务和 Tk 交互。
+
 ## 本地 Mach-O 运行时
 
 在 Windows 上执行小型 ARM64 Mac 程序。加载器会打开 Mach-O 可执行文件或 `.app` 包，解析入口和动态链接信息，把 ARM64 指令交给 Unicorn 执行。程序调用受支持的系统函数时，运行时把它转成宿主的输入、输出或对话框。
@@ -91,7 +115,7 @@ sh test.sh
 | [运行时](wsm.py) | 命令行参数、标准输入输出、退出、进程号、临时堆、内存与字符串处理、整数和字符串 printf、单调时钟 |
 | [窗口](window.py) | 每个进程一个独立窗口，显示输出，修改启动参数，重新运行，显示单按钮消息 |
 
-运行限制为 200 万条客户指令、8 MiB 临时堆、每路 1 MiB 输出。进程结束时统一回收临时堆。使用受信任的小程序，遇到未支持的导入会给出函数名。当前不支持 AppKit、SwiftUI、Objective-C 消息分发、Intel 或 arm64e 代码，也没有完整的 macOS 桌面。本地模式适合编译后的小型工具和独立提示窗口。
+运行限制为 200 万条客户指令、8 MiB 临时堆、每路 1 MiB 输出。进程结束时统一回收临时堆。使用受信任的小程序，遇到未支持的导入会给出函数名。支持上述单窗口 AppKit 子集、动态注册的 Objective-C 动作方法和基础字符串消息。尚未覆盖通用 Objective-C 类元数据、ARC 生命周期、SwiftUI、Intel 或 arm64e 代码，也没有完整 macOS 桌面。本地模式适合编译后的小型工具和独立提示窗口。
 
 格式参考 [Mach-O 加载命令](https://github.com/apple-oss-distributions/cctools/blob/main/include/mach-o/loader.h)、[dyld 链式重定位](https://github.com/apple-oss-distributions/dyld/blob/main/include/mach-o/fixup-chains.h) 与 [Unicorn 文档](https://www.unicorn-engine.org/docs/tutorial.html)。
 
@@ -102,6 +126,6 @@ sh test.sh
 | 后台 macOS 与应用服务 | 接入自有 Mac，按白名单列出和启动真实应用 | Swift 服务编译成功，通过本机的 OpenSSH 和临时密钥连接离屏 AppKit | 未自带 macOS 虚拟机安装器、恢复流程或 GPU 虚拟化 |
 | 独立窗口 | 应用库、多窗口选择、窗口缩放、全屏、最小化暂停、静帧省流 | 原生离屏计数器、Tk 客户端、缩放后的坐标转换 | 未捕获个人桌面，跨物理设备的真实窗口帧率与兼容性待测 |
 | 桌面集成 | 点击、拖动、滚轮、Unicode、常见快捷键、双向按需文字、Windows 快捷方式 | 示例帧经过 OpenSSH 往返，中文和点击正确传回。Windows 测试机实际生成并读回临时快捷方式 | 不提供整桌面模式、文件拖放、驱动器映射或完整系统菜单 |
-| Windows 独立运行 | 保留 ARM64 指令仿真、动态导入，新增可扩展系统函数分派 | Apple Clang 的命令行、消息框程序和第 16 项的四个客户程序 | 没有完整 AppKit、图形栈或 Intel 指令翻译，复杂 App 需连接 Mac |
+| Windows 独立运行 | ARM64 指令仿真、动态导入、AppKit 多控件窗口、Objective-C 回调 | Apple Clang 的命令行、消息框、DeskNote 和第 16 项的四个客户程序 | 没有完整 AppKit、图形栈或 Intel 指令翻译，复杂 App 需连接 Mac |
 
 接口参考 [单窗口过滤器](https://developer.apple.com/documentation/screencapturekit/sccontentfilter/init%28desktopindependentwindow%3A%29)、[屏幕截图接口](https://developer.apple.com/documentation/screencapturekit/scscreenshotmanager)、[进程事件投递](https://developer.apple.com/documentation/coregraphics/cgevent/posttopid%28_%3A%29) 和 [OpenSSH](https://man.openbsd.org/ssh)。

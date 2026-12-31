@@ -1,16 +1,21 @@
 #ifndef AK_QUANT_H
 #define AK_QUANT_H
+#ifdef AK_FREESTANDING
+#include "bare/runtime.h"
+#else
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
+#define AK_ASM
+#endif
 
 enum { F32=0, F16=1, Q4_0=2, Q8_0=8, Q4_K=12, Q5_K=13, Q6_K=14, BF16=30 };
 
 #ifdef NASM_KERNELS
-extern float dot32(const float *, const float *, unsigned);
-extern int dot8(const int8_t *, const int8_t *);
-extern uint64_t dot4pair(const uint8_t *, const int8_t *);
-extern void axpy(float *, const float *, unsigned, float);
+extern AK_ASM float dot32(const float *, const float *, unsigned);
+extern AK_ASM int dot8(const int8_t *, const int8_t *);
+extern AK_ASM uint64_t dot4pair(const uint8_t *, const int8_t *);
+extern AK_ASM void axpy(float *, const float *, unsigned, float);
 #else
 static float dot32(const float *x, const float *weights, unsigned n) {
     float sum = 0;
@@ -52,9 +57,13 @@ static size_t row_size(unsigned type, unsigned n) {
 }
 
 static inline float half(const uint8_t *ptr) {
+#ifdef AK_FREESTANDING
+    return expand_half((unsigned)ptr[0] | ((unsigned)ptr[1] << 8));
+#else
     _Float16 h;
     memcpy(&h, ptr, 2);
     return (float)h;
+#endif
 }
 
 static inline float bfloat(const uint8_t *ptr) {
@@ -143,7 +152,11 @@ static void pack_input(Packed packed, const float *x, unsigned type, unsigned n)
         for (unsigned j = 0; j < block; j++) peak = fmaxf(peak, fabsf(x[b+j]));
         float inverse = peak ? 127.0f / peak : 0;
         float d = peak ? 1.0f / inverse : 0;
+#ifdef AK_FREESTANDING
+        packed.scale[b/block] = (type == Q8_0) ? round_to_half(d) : d;
+#else
         packed.scale[b/block] = (type == Q8_0) ? (float)(_Float16)d : d;
+#endif
         for (unsigned i = 0; i < block; i += 32) {
             int sum = 0;
             for (unsigned j = 0; j < 32; j++) {

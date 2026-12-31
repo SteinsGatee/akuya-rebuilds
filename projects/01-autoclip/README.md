@@ -61,11 +61,48 @@ python clip.py examples/flight.mp4 --vision my-vision-model --length 3 --count 2
 - `--model` 发送选区内的字幕做分句评分。`--copy` 生成标题和简介，`--translate` 增加第二行译文。`--vision` 才会把最多 120 张 320 像素宽的抽样图交给视觉模型。
 - 模型服务须支持 Chat Completions 和 JSON Schema 输出。默认请求本机 `http://127.0.0.1:11434/v1/chat/completions`。用 `HIGHLIGHT_API` 设完整地址，可选 `HIGHLIGHT_TOKEN`。没有配置模型时默认离线处理本地视频。
 
+## 用文字或图片在本机找镜头
+
+[12 秒无字幕练习片](examples/scenes.mp4)依次画了帆船、仙人掌和篮球。用 [OpenCLIP ViT-B-32](https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K) 比较画面与查询的相似程度。模型权重单独准备，运行时只读本机文件。
+
+![三个场景](examples/scenes.png)
+
+```sh
+python -m pip install -r requirements-search.txt
+python clip.py examples/scenes.mp4 --find 'a green cactus in the desert' --length 3 --count 1 -o cactus
+python clip.py examples/scenes.mp4 --reference examples/boat.png --length 3 --count 1 -o boat
+```
+
+若之前已在本机缓存上述模型，程序会从 Hugging Face 的 `refs/main` 定位 `open_clip_model.safetensors`。也可设置 `HIGHLIGHT_CLIP` 为这份权重的完整路径。模型没有随仓库分发，程序不会替你下载。只需镜头检索时，不用设置外部模型地址。
+
+窗口里点「剪辑设置」，在「本机找画面」输入英文短语，或点「选图」提供一张参考图片，然后重新分析。该权重更适合英文，量词、复杂动作以及很短的细节可能匹配不准。长录像会自动降低抽样频率，每个选区最多约 1,200 帧。可用 `--start` 和 `--end` 缩小范围重查。
+
+`timeline.json` 里的 `signals.clip_similarity` 是这一段的平均余弦相似度，不是命中概率。选段以当前视频内的相对相似度为主，结合画面变化、声音和字幕。没有目标画面时，仍会选出相对接近的片段。
+
+[实际检索结果](examples/search-results.json)记录了三条英文查询、一张参考图、一次调换片段顺序后的复测。所有检查都禁止 Python 建立对外连接。用同一模型复验可运行 `python -m unittest -v test_search`。
+
 ## 录像队列和智能体
 
 `python batch.py 录像目录 -o output` 自动匹配同名 SRT 或 VTT。按项目指定画幅、起止时间和发片日期见 [batch.json](examples/batch.json)。清单路径相对于清单所在目录。失败的录像会在 `queue.json` 写明原因，其他录像继续处理。修好源文件后给原命令加 `--resume`，已完成项目会跳过。`calendar.ics` 可导入日历，排期使用含时区的 ISO 日期，工具不会发帖。
 
 `python mcp.py 工作目录` 通过标准输入输出提供 `clip_sources`、`clip_probe`、`clip_analyze`、`clip_render`、`clip_results` 五个工具。MCP 只接受工作目录内的本地文件。详见 [SKILL.md](SKILL.md)。
+
+### 查看和修改排期
+
+点窗口里的「排期」，选择批量输出目录，或含有 `reel.mp4` 和 `timeline.json` 的单个成片工程。合辑和每个独立片段都有一行。选中后可改标题、平台、时间、文案和状态，按周或状态筛选。桌面输入时间没有时区时采用电脑本地时区。点「保存排期」后，`posts.json` 保存编辑结果，`calendar.ics` 只含已排期事件。重新执行原任务的 `--resume` 会保留已改过的排期。
+
+```sh
+python postdesk.py schedule list --week 2027-01-02
+python postdesk.py schedule set lift/clip-01 --channel 手机视频 --at 2027-01-02T19:00:00+08:00 --state scheduled
+python postdesk.py schedule export todo.csv
+python postdesk.py schedule import todo.csv
+python postdesk.py schedule export my-week.ics
+python postdesk.py schedule set lift/clip-01 --state posted
+```
+
+- `draft` 是草稿，`scheduled` 是已排期，`posted` 只表示你已经在平台上自行发布，`cancelled` 是取消安排。不会创建系统任务、联网发帖或读取平台账号。
+- 同一平台同一时刻的多条记录会标黄。命令行填写的时间需带时区。导出的日历采用 UTC，日历软件可按本地时区显示。
+- CSV 与 JSON 可以导入或导出整份清单。想在日历软件里拖动时间时，保留事件 UID，再将 ICS 导回。只更新本工程单次事件的时间或取消状态，忽略其他日历的事件和已手动发布的素材。ICS 不修改标题或文案。
 
 ## 与上游对照
 
@@ -73,13 +110,13 @@ python clip.py examples/flight.mp4 --vision my-vision-model --length 3 --count 2
 
 | 上游场景 | 本次补齐 | 仍有差异 |
 | --- | --- | --- |
-| 导入、直播、AI 选片 | 增加时段、章节、定时录流、目录批处理、CPU 转录和视觉模型 | OBS 通过录像目录接入，尚无 OBS 插件或持续直播后台 |
+| 导入、直播、AI 选片 | 增加时段、章节、定时录流、目录批处理、CPU 转录、文字找画面、参考图检索和视觉模型 | OBS 通过录像目录接入，尚无 OBS 插件或持续直播后台 |
 | 构图、字幕、封面 | 增加平滑跟踪、双人分屏、双语、烧录、提色、样式包 | 正脸按大小选择，不判断谁在发言。六种基础样式，提取的是颜色 |
 | 片段工作台 | 新增时间切分、排序、字幕、标题、工程读写和试听 | 桌面仍预览原始画幅，字幕样式和最终构图看导出结果 |
-| 发布、自动化 | 增加批量断点续作、本地日历和五个 MCP 工具 | 不绑定平台账号，不包含云端上传和社交平台定时发布 |
+| 发布、自动化 | 增加批量断点续作、可编辑排期、CSV/JSON/ICS 往返和五个 MCP 工具 | 不绑定平台账号，不包含云端上传和社交平台定时发布 |
 
 ## 验证
 
 运行 `sh test.sh`，再用 `python -m unittest -v test_studio` 走原生窗口。无桌面的 Linux 可用 `xvfb-run -a python -m unittest -v test_studio`。自动测试生成视频和本机 HLS 流，实剪后检查时长、编码、字幕、分屏、批量恢复、MCP 和 GUI 往返。模型接口使用本地测试服务。
 
-另用一小时的低分辨率合成录像检查长时间轴，两处高光分别落在第 33 和 59 分钟。用真实的 tiny.en 转录本地生成的英文语音，DeepSeek-R1 1.5B 处理了示例字幕、标题和译文。示例成片中的译文已人工校对。第三方视频站、真实直播平台及真实视觉模型没有连线测试。
+另用一小时的低分辨率合成录像检查长时间轴，两处高光分别落在第 33 和 59 分钟。用真实的 tiny.en 转录本地生成的英文语音，DeepSeek-R1 1.5B 处理了示例字幕、标题和译文。示例成片中的译文已人工校对。另用本机 OpenCLIP 权重完成五次定向画面检索。第三方视频站、真实直播平台与远端视觉模型没有连线测试。

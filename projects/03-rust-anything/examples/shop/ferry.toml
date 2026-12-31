@@ -9,3 +9,10 @@ name = "dispatch"
 source = "addresses.py"
 functions = ["route", "surname"]
 cases = "dispatch.jsonl"
+
+[workload]
+script = "workload.py"
+args = ["2000"]
+runs_per_day = 10000
+worker_hour_cost = 1.0
+port_cost = 50.0

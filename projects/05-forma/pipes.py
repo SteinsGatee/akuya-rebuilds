@@ -14,6 +14,7 @@ from shapely import LineString, Point, Polygon, affinity
 from shapely.geometry import box as rect
 
 import brep as geo
+import modifiers
 from brep import Part, vector
 
 UNITS = {"um": 0.001, "mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
@@ -34,9 +35,7 @@ COMPARE = {
     ast.LtE: operator.le,
     ast.GtE: operator.ge,
 }
-SYMBOLS = (
-    "x y z top_rim bottom_rim all vertical horizontal center min max round miter base origin".split()
-)
+SYMBOLS = "x y z top_rim bottom_rim all vertical horizontal center min max round miter base origin top bottom front back left right sides".split()
 SYMBOLS = {**{k: k for k in SYMBOLS}, "pi": pi, "true": True, "false": False}
 
 
@@ -133,7 +132,9 @@ def facets(points, faces):
     return geo.from_mesh(mesh)
 
 
-def tint(part, name="custom", color=None, metallic=0, roughness=0.5, alpha=None, emissive=(0, 0, 0)):
+def tint(
+    part, name="custom", color=None, metallic=0, roughness=0.5, alpha=None, emissive=(0, 0, 0)
+):
     rgba = list(part.color if color is None else color)
     if len(rgba) == 3:
         rgba.append(1.0)
@@ -188,7 +189,8 @@ def motion_clear(moving, obstacle, steps, tol, placement):
     if not 1 <= steps <= 256:
         raise ValueError("Choose 1..256 motion steps")
     return all(
-        geo.distance(placement(moving, float(t)), obstacle) > tol for t in np.linspace(0, 1, steps + 1)
+        geo.distance(placement(moving, float(t)), obstacle) > tol
+        for t in np.linspace(0, 1, steps + 1)
     )
 
 
@@ -205,6 +207,15 @@ OPS = {
     "cut2d": lambda a, b: a.difference(b),
     "intersect2d": lambda a, b: a.intersection(b),
     "extrude2d": extruded,
+    "extrude": modifiers.extrude,
+    "inset": modifiers.inset,
+    "nurbs": modifiers.nurbs,
+    "sweep": modifiers.sweep,
+    "subsurf": modifiers.subdivide,
+    "deform": modifiers.deform,
+    "smooth_add": lambda a, b, r: modifiers.blend(a, b, r, "add"),
+    "smooth_cut": lambda a, b, r: modifiers.blend(a, b, r, "cut"),
+    "smooth_intersect": lambda a, b, r: modifiers.blend(a, b, r, "intersect"),
     "box": geo.box,
     "cyl": geo.cylinder,
     "cone": geo.cone,
@@ -273,7 +284,19 @@ OPS = {
     "rad": math.radians,
     **{
         n: getattr(math, n)
-        for n in ("sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sqrt", "floor", "ceil", "pow")
+        for n in (
+            "sin",
+            "cos",
+            "tan",
+            "asin",
+            "acos",
+            "atan",
+            "atan2",
+            "sqrt",
+            "floor",
+            "ceil",
+            "pow",
+        )
     },
 }
 
@@ -343,7 +366,9 @@ class Scene:
             selection = {name: self.values[name]}
         elif all_parts:
             selection = {
-                k: v for k, v in self.values.items() if isinstance(v, Part) and not k.startswith("_")
+                k: v
+                for k, v in self.values.items()
+                if isinstance(v, Part) and not k.startswith("_")
             }
         elif self.current:
             selection = {self.current: self.values[self.current]}
@@ -476,7 +501,9 @@ class Scene:
             args = [self._expr(a) for a in node.args]
             if previous is not None:
                 args.insert(0, previous)
-            return self._call(node.func.id, args, {k.arg: self._expr(k.value) for k in node.keywords})
+            return self._call(
+                node.func.id, args, {k.arg: self._expr(k.value) for k in node.keywords}
+            )
         if isinstance(node, ast.ListComp) and len(node.generators) == 1:
             gen = node.generators[0]
             targets = [gen.target] if isinstance(gen.target, ast.Name) else gen.target.elts

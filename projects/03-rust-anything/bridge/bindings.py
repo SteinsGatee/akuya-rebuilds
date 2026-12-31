@@ -37,6 +37,15 @@ def adapted(original, call):
         bound.apply_defaults()
         return call(original.__name__, list(bound.arguments.values()))
 
+    def batch(rows):
+        inputs = []
+        for row in rows:
+            bound = signature.bind(*row)
+            bound.apply_defaults()
+            inputs.append(list(bound.arguments.values()))
+        return call("@batch:"+original.__name__, inputs)
+
+    invoke.batch = batch
     return invoke
 
 

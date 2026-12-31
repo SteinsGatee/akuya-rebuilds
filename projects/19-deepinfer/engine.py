@@ -25,6 +25,7 @@ class Request:
     so_args: dict | None = None
     top_k: int = 0
     top_p: float = 1.0
+    images: list | None = None
     output: Queue = field(default_factory=Queue, init=False)
     cancelled: bool = field(default=False, init=False)
 
@@ -52,9 +53,24 @@ class Sequence:
         self.grammar = Constraint(model, r.so_args) if r.so_args is not None else None
         self.rng = np.random.default_rng(r.seed)
         self.decoder = DecodeStream(skip_special_tokens=True)
-        ids = model.tokenizer.encode(r.prompt).ids
+        self.images = {}
+        if r.images:
+            if not hasattr(model, "expand_images"):
+                raise ValueError("This model does not accept images")
+            words = r.prompt.split("<image>")
+            if len(words) != len(r.images) + 1:
+                raise ValueError("Expected one <image> per file")
+            ids = []
+            for n, part in enumerate(words):
+                if n:
+                    ids.append(model.config["image_token_id"])
+                ids.extend(model.tokenizer.encode(part, add_special_tokens=False).ids)
+        else:
+            ids = model.tokenizer.encode(r.prompt).ids
         if model.bos is not None and (not ids or ids[0] != model.bos):
             ids.insert(0, model.bos)
+        if r.images:
+            ids, self.images = model.expand_images(ids, r.images)
         self.prompt_length = len(ids)
         if not ids or len(ids) + r.max_tokens > model.context:
             raise ValueError(f"prompt + max_tokens must fit {model.context} tokens")
@@ -168,7 +184,10 @@ class Engine:
             if seq.request.cancelled:
                 continue
             seq.cache = self.model.state(seq.prompt_length + seq.request.max_tokens)
-            self.stats.cached_tokens += self.prefixes.load(seq)
+            if seq.images:
+                seq.cache.image_positions = seq.images
+            else:
+                self.stats.cached_tokens += self.prefixes.load(seq)
             self.stats.prompt_tokens += seq.prompt_length
             self.active.append(seq)
         self.stats.peak_batch = max(self.stats.peak_batch, len(self.active))
@@ -239,7 +258,7 @@ class Engine:
                 tokens = [[s.todo.popleft() for _ in range(length)] for s in group]
                 logits = self.model.block(tokens, states)
             for seq, row in zip(group, logits):
-                if not seq.todo and not seq.generated:
+                if not seq.todo and not seq.generated and not seq.images:
                     self.prefixes.put(seq)
                 if self._finish(seq, row):
                     finished.add(seq)
@@ -272,6 +291,22 @@ def collect(request):
     return {**parts[-1], "text": "".join(p["text"] for p in parts)}
 
 
+def draft_from(args, model):
+    if sum(bool(x) for x in [args.draft_weights, args.draft_corpus, args.dspark]) > 1:
+        raise ValueError("Use only one draft source")
+    if args.dspark:
+        if not hasattr(model, "enable_dspark"):
+            raise ValueError("--dspark requires a V4.1 checkpoint with mtp weights")
+        return model.enable_dspark()
+    if args.draft_weights:
+        from predictor import BlockDraft
+
+        return BlockDraft(args.draft_weights)
+    if args.draft_corpus:
+        return NGramDraft(model.tokenizer, args.draft_corpus.read().splitlines())
+    return None
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("prompt", nargs="+")
@@ -289,6 +324,8 @@ if __name__ == "__main__":
     p.add_argument("--top-p", type=float, default=1.0)
     p.add_argument("--expert-workers", type=int, default=0)
     p.add_argument("--draft-weights")
+    p.add_argument("--dspark", action="store_true")
+    p.add_argument("--image", action="append", help="local file for an <image> placeholder")
     args = p.parse_args()
     model = load_model(args.model, args.device)
     if args.expert_workers:
@@ -300,17 +337,7 @@ if __name__ == "__main__":
 
         model.parallel = Experts(args.model, args.expert_workers)
         atexit.register(model.parallel.close)
-    draft = (
-        NGramDraft(model.tokenizer, args.draft_corpus.read().splitlines())
-        if args.draft_corpus
-        else None
-    )
-    if args.draft_weights:
-        if draft:
-            p.error("Use only one draft source")
-        from predictor import BlockDraft
-
-        draft = BlockDraft(args.draft_weights)
+    draft = draft_from(args, model)
     engine = Engine(model, args.batch, chunk=args.chunk, draft=draft)
     start = time.perf_counter()
     results = engine.run(
@@ -324,6 +351,7 @@ if __name__ == "__main__":
                 args.so,
                 args.top_k,
                 args.top_p,
+                images=args.image,
             )
             for text in args.prompt
         ]

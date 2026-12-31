@@ -11,3 +11,12 @@ i_overlay = "9.5"
 earcutr = "0.5"
 png = "0.18"
 base64 = "0.22"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"

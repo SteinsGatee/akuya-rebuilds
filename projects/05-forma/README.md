@@ -6,6 +6,24 @@
 | --- | --- |
 | ![带四个沉孔的法兰](examples/hub.png) | ![支架](examples/clip.png) |
 
+## 浏览器里改一个法兰
+
+[下载免安装包](https://github.com/SteinsGatee/akuya-rebuilds/raw/refs/heads/main/examples/try-it.zip)，解压后用 Chrome 打开 `05-Cutplane.html`。支持手机、键盘和减少动态效果，需 WebGL 2 和 WebAssembly。修改左侧数值后按回车。点「开圆孔」再点模型上的孔位，或按「加凸台」再选一个平面。保留最近 40 次成功编辑，几何检查失败时显示原因并保留上一版。
+
+![零件工作台](examples/workbench.png)
+
+[手机预览](examples/small.png) · 拖动旋转，双指或滚轮缩放。聚焦模型后用方向键、加减键和 Home 调整视角。右上角可导出 STL、OBJ、原配方或当前视角的 PNG。浏览器版使用与 Rust 命令行相同的分层建模内核。只支持 JSON 表达的拉伸和布尔步骤，任意曲面和 STEP 请使用下方本机工作流。
+
+源码开发需要 Node.js 24、Rust 稳定版。进入本目录执行以下命令。
+
+```sh
+rustup target add wasm32-unknown-unknown
+npm ci
+npm run dev
+```
+
+`cargo build --locked && npm run build && npm test` 会比较两个平台导出的 STL、OBJ 内容，测试 PNG 渲染，再用本机 Chrome 验证四种屏幕宽度。库入口为 [web/kernel.mjs](web/kernel.mjs) 的 `createKernel(wasmBytes)`。传入浏览器或 Node 读到的 WASM 字节后，用 `core.build(recipe, "stl")` 获得字节数组。界面使用 Three.js、GSAP、Lenis 和按 [React Bits CountUp](https://reactbits.dev/text-animations/count-up) 交互改写的数字显示，附[组件许可](web/LICENSE.react-bits.txt)。
+
 ## 先做一辆探测车
 
 [![用 13 件零件装配的探测车](examples/rover.png)](examples/rover.glb)
@@ -47,7 +65,7 @@ assert grounded(plate)
 - 可做并集、交集、差集，选顶边、竖边等倒圆角或斜角。支持壳体、镜像、阵列、旋转、非均匀缩放、放在另一件上、材质和 GLB 枢轴。
 - 检查包括体积、面积、包围盒、亏格、拓扑、剖面环、连接性、间隙、相交、平移与旋转碰撞采样。`lint` 的薄件提示取包围盒最小尺寸，不能发现所有内部薄壁。
 - STEP 用实体曲面。GLB/glTF 保留分件和材质，按米转换为 Y 向上。支持 STL、OBJ、PLY、OFF、3MF、DAE、AMF、X3D、WRL、USDA、USDZ、DXF、VOX。SVG 可导入封闭轮廓，用 `--extrude` 指定高度。导出 SVG 为正投影尺寸图，`--section` 可切剖面。VOX 使用体素网格坐标，不能保持毫米尺寸。FBX 与 BLEND 另需可在 PATH 找到的 Blender，后台转换且禁用自动脚本。
-- 复杂格式仅覆盖本工具读写的静态网格及基础材质，未覆盖所有外部文件方言、骨骼、动画和纹理。`segs` 小于 32 的圆柱可建规则棱柱，普通解析曲面按几何精度剖分。原版的局部面雕刻、软布尔和浏览器内置 WASM 仍有差距。
+- 复杂格式仅覆盖本工具读写的静态网格及基础材质，未覆盖所有外部文件方言、骨骼、动画和纹理。`segs` 小于 32 的圆柱可建规则棱柱，普通解析曲面按几何精度剖分。原版的局部面雕刻、软布尔和全脚本语法的 WASM 支持仍有差距。
 
 ## 交给 Agent 或 Node
 

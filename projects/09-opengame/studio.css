@@ -672,3 +672,85 @@ output {
     grid-template-columns: 1fr;
   }
 }
+.quick-flight,
+.flight-config {
+  display: grid;
+  align-items: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.quick-flight {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.scene-picker {
+  gap: 7px;
+}
+.quick-flight .scene-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 13px;
+  color: var(--muted);
+}
+.quick-flight button {
+  align-self: end;
+  font-size: 13px;
+  padding-inline: 10px;
+  color: var(--bright);
+}
+.scene-picker select {
+  min-width: 0;
+  font: inherit;
+  background: #192439;
+  border: 1px solid var(--hair);
+  border-radius: 9px;
+  color: #eff7fa;
+  padding: 8px;
+  min-height: 39px;
+}
+.flight-config label {
+  min-width: 0;
+}
+.flight-config label input[type='color'] {
+  height: 36px;
+  width: 66px;
+  padding: 3px;
+}
+.waypoints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 18px 0;
+}
+.waypoints button {
+  font-size: 13px;
+  padding: 5px 10px;
+}
+.waypoints button b {
+  display: block;
+  color: #acc4df;
+  font-size: 11px;
+}
+.waypoints button[aria-pressed='true'] {
+  border-color: var(--bright);
+  color: var(--bright);
+}
+.sky-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.sky-grid button {
+  background: #25334b;
+  min-height: 43px;
+}
+.sky-grid button[aria-pressed='true'] {
+  background: #ffde78;
+  color: #33253d;
+}
+@media (max-width: 530px) {
+  .flight-config {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

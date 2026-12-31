@@ -13,6 +13,7 @@ from unicorn.arm64_const import (
     UC_ARM64_REG_NZCV,
 )
 from macho import Image, Unsupported, executable
+from appkit import AppKit, CLASS_PREFIX, IMPORTS
 
 STUBS = 0x600000000
 RETURN = STUBS + 0xF00
@@ -32,7 +33,7 @@ def signed(value, bits=64):
 
 
 class MacProcess:
-    supported = SUPPORTED
+    supported = SUPPORTED | IMPORTS | {"_open", "_close", "_fsync"}
     instruction_limit = 2_000_000
 
     def __init__(self, image, stdin=b"", alert=None):
@@ -45,6 +46,10 @@ class MacProcess:
         self.heap = HEAP
         self.symbols = {}
         self.cfstrings = {}
+        self.appkit = AppKit(self)
+        self.resume_at = None
+        self.files = {}
+        self.descriptors = {}
         self.cpu.mem_map(STUBS, 4096, 5)
         self.cpu.mem_map(STACK, 1 << 20, 3)
         self.cpu.mem_map(HEAP, 8 << 20, 3)
@@ -64,6 +69,8 @@ class MacProcess:
         self.cpu.hook_add(UC_HOOK_CODE, self.import_call, begin=STUBS, end=RETURN - 1)
 
     def resolve(self, name):
+        if name.startswith(CLASS_PREFIX):
+            return self.appkit.class_ref(name[len(CLASS_PREFIX):])
         if name not in self.supported:
             raise Unsupported(f"尚未实现导入函数 {name}")
         if name not in self.symbols:
@@ -175,10 +182,82 @@ class MacProcess:
         name = next((k for k, v in self.symbols.items() if v == address), None)
         args = [cpu.reg_read(UC_ARM64_REG_X0 + i) for i in range(8)]
         result = self.dispatch(name, args, cpu.reg_read(UC_ARM64_REG_SP))
-        cpu.reg_write(UC_ARM64_REG_X0, result & 0xFFFFFFFFFFFFFFFF)
+        if result is not None:
+            cpu.reg_write(UC_ARM64_REG_X0, result & 0xFFFFFFFFFFFFFFFF)
+
+    def wait_for_events(self):
+        self.resume_at = self.cpu.reg_read(UC_ARM64_REG_LR)
+        self.cpu.emu_stop()
+
+    def redirect(self, function, target, selector, sender):
+        for i, value in enumerate((target, selector, sender)):
+            self.cpu.reg_write(UC_ARM64_REG_X0+i, value)
+        self.cpu.reg_write(UC_ARM64_REG_PC, function)
+
+    def callback(self, function, target, selector, sender):
+        if self.resume_at is None:
+            raise Unsupported("应用尚未进入事件循环")
+        saved = self.cpu.context_save()
+        try:
+            self.redirect(function, target, selector, sender)
+            self.cpu.reg_write(UC_ARM64_REG_LR, RETURN)
+            self.cpu.emu_start(function, RETURN, count=self.instruction_limit)
+            if self.cpu.reg_read(UC_ARM64_REG_PC) != RETURN:
+                raise Unsupported("窗口回调超出指令预算")
+        finally:
+            self.cpu.context_restore(saved)
+
+    def close_window(self):
+        resume, self.resume_at = self.resume_at, None
+        if resume is not None:
+            self.execute(resume)
+        return self.status
+
+    def temporary_file(self, name, args):
+        # Only this process's byte arrays. The adjacent Darwin service supplies
+        # full descriptor semantics and explicit host imports/exports.
+        a,b,c = args[:3]
+        if name == "_open":
+            path = self.cstring(a)
+            if (path not in self.files and not b & 0x200) or (path in self.files and b & 0x800):
+                return -1
+            if path not in self.files or b & 0x400:
+                self.files[path] = bytearray()
+            fd = next((i for i in range(3,16) if i not in self.descriptors), None)
+            if fd is None:
+                return -1
+            self.descriptors[fd] = [path, b, 0]
+            return fd
+        if a not in self.descriptors:
+            return -1
+        path, flags, pos = self.descriptors[a]
+        buf = self.files[path]
+        if name == "_close":
+            del self.descriptors[a]
+            return 0
+        if name == "_fsync":
+            return 0
+        if name == "_read" and flags & 3 != 1:
+            data = bytes(buf[pos:pos+c])
+            if data:
+                self.cpu.mem_write(b,data)
+            self.descriptors[a][2] += len(data)
+            return len(data)
+        if name == "_write" and flags & 3:
+            pos = len(buf) if flags & 8 else pos
+            if pos+c > MAX_IO:
+                return -1
+            buf[pos:pos+c] = self.cpu.mem_read(b,c)
+            self.descriptors[a][2] = pos+c
+            return c
+        return -1
 
     def dispatch(self, name, args, stack):
         a, b, c = args[:3]
+        if name in IMPORTS:
+            return self.appkit.call(name,args)
+        if name in ("_open","_close","_fsync") or (name in ("_read","_write") and a>=3):
+            return self.temporary_file(name,args)
         if name == "_puts":
             return self.emit(1, self.cstring(a) + b"\n")
         if name == "_putchar":
@@ -254,7 +333,12 @@ class MacProcess:
             self.cpu.reg_write(UC_ARM64_REG_X0 + i, value)
         self.cpu.reg_write(UC_ARM64_REG_SP, STACK + (1 << 20) - 16)
         self.cpu.reg_write(UC_ARM64_REG_LR, RETURN)
-        self.cpu.emu_start(self.entry, RETURN, count=self.instruction_limit)
+        return self.execute(self.entry)
+
+    def execute(self, pc):
+        self.cpu.emu_start(pc, RETURN, count=self.instruction_limit)
+        if self.resume_at is not None:
+            return None
         if self.status is None:
             if self.cpu.reg_read(UC_ARM64_REG_PC) != RETURN:
                 raise Unsupported(f"运行超过 {self.instruction_limit // 10000} 万条指令")
@@ -281,6 +365,9 @@ def main():
             from window import show
             return show(launch, args.program, args.arguments, args.input)
         result = launch(args.program, args.arguments, args.input.encode("utf-8"))
+        if result.resume_at is not None:
+            from cocoa_window import show
+            show(result)
         sys.stdout.buffer.write(result.stdout)
         sys.stderr.buffer.write(result.stderr)
         return result.status

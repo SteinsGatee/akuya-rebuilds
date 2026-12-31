@@ -13,12 +13,33 @@
         1,
         0.25
       ],
+      "claims": [],
       "fps": 10,
       "gpu": [
         "NVIDIA"
       ],
       "date": "2026-11-26",
-      "status": "仓库不可用"
+      "changed": "2026-12-01",
+      "stats": {
+        "state": "restricted",
+        "stars": 703,
+        "forks": 140,
+        "issues": 28,
+        "weekly": 10,
+        "pushed": "2026-12-01",
+        "notice": "2026-12-03"
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": 0.8,
+      "probe": {
+        "state": "restricted",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "victory-nvidia",
@@ -32,12 +53,33 @@
         1,
         0.8
       ],
+      "claims": [],
       "fps": 20,
       "gpu": [
         "NVIDIA"
       ],
       "date": "2026-11-27",
-      "status": "仓库不可用"
+      "changed": "2026-12-01",
+      "stats": {
+        "state": "restricted",
+        "stars": 11369,
+        "forks": 3345,
+        "issues": 2163,
+        "weekly": 100,
+        "pushed": "2026-12-01",
+        "notice": "2026-12-01"
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": 1,
+      "probe": {
+        "state": "restricted",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "belobug",
@@ -51,12 +93,29 @@
         1,
         0.8
       ],
+      "claims": [],
       "fps": 22,
       "gpu": [
         "AMD"
       ],
       "date": "2026-11-27",
-      "status": null
+      "changed": null,
+      "stats": {
+        "state": "unknown",
+        "stars": null,
+        "forks": null,
+        "issues": null,
+        "weekly": null,
+        "pushed": null,
+        "notice": null
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": 1
     },
     {
       "id": "dexnom",
@@ -70,12 +129,33 @@
         1,
         0.5
       ],
+      "claims": [],
       "fps": 3,
       "gpu": [
         "AMD"
       ],
       "date": "2026-11-25",
-      "status": "仓库不可用"
+      "changed": "2026-12-01",
+      "stats": {
+        "state": "restricted",
+        "stars": 1738,
+        "forks": 254,
+        "issues": 227,
+        "weekly": 100,
+        "pushed": "2026-12-01",
+        "notice": null
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": 0.7,
+      "probe": {
+        "state": "restricted",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "zettrox",
@@ -89,12 +169,33 @@
         1,
         0.1
       ],
+      "claims": [],
       "fps": 2,
       "gpu": [
         "NVIDIA"
       ],
       "date": "2026-11-25",
-      "status": "仓库不可用"
+      "changed": null,
+      "stats": {
+        "state": "missing",
+        "stars": 1499,
+        "forks": 290,
+        "issues": 146,
+        "weekly": 100,
+        "pushed": "2026-11-25",
+        "notice": null
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": 0.8,
+      "probe": {
+        "state": "missing",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "vitoriabr",
@@ -108,12 +209,33 @@
         1,
         0.1
       ],
+      "claims": [],
       "fps": 4,
       "gpu": [
         "NVIDIA"
       ],
       "date": "2026-11-25",
-      "status": "仓库不可用"
+      "changed": "2026-11-26",
+      "stats": {
+        "state": "missing",
+        "stars": 253,
+        "forks": 60,
+        "issues": 92,
+        "weekly": 100,
+        "pushed": "2026-11-27",
+        "notice": null
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": 0.4,
+      "probe": {
+        "state": "missing",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "avatarmanz",
@@ -127,12 +249,29 @@
         1,
         0.5
       ],
+      "claims": [],
       "fps": 16,
       "gpu": [
         "AMD"
       ],
       "date": "2026-11-27",
-      "status": null
+      "changed": null,
+      "stats": {
+        "state": "unknown",
+        "stars": null,
+        "forks": null,
+        "issues": null,
+        "weekly": null,
+        "pushed": null,
+        "notice": null
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": 0.9
     },
     {
       "id": "notnozy",
@@ -146,12 +285,29 @@
         1,
         0.8
       ],
+      "claims": [],
       "fps": 16,
       "gpu": [
         "AMD"
       ],
       "date": "2026-11-26",
-      "status": null
+      "changed": null,
+      "stats": {
+        "state": "unknown",
+        "stars": null,
+        "forks": null,
+        "issues": null,
+        "weekly": null,
+        "pushed": null,
+        "notice": null
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": 0.9
     },
     {
       "id": "doomsday",
@@ -165,13 +321,30 @@
         1,
         0.8
       ],
+      "claims": [],
       "fps": 4,
       "gpu": [
         "AMD",
         "NVIDIA"
       ],
       "date": "2026-11-26",
-      "status": null
+      "changed": null,
+      "stats": {
+        "state": "unknown",
+        "stars": null,
+        "forks": null,
+        "issues": null,
+        "weekly": null,
+        "pushed": null,
+        "notice": null
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": 0.8
     },
     {
       "id": "darkworldhm",
@@ -185,12 +358,29 @@
         1,
         0.8
       ],
+      "claims": [],
       "fps": 15,
       "gpu": [
         "NVIDIA"
       ],
       "date": "2026-11-26",
-      "status": null
+      "changed": null,
+      "stats": {
+        "state": "unknown",
+        "stars": null,
+        "forks": null,
+        "issues": null,
+        "weekly": null,
+        "pushed": null,
+        "notice": null
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": 0.7
     },
     {
       "id": "suri",
@@ -204,10 +394,27 @@
         1,
         0.8
       ],
+      "claims": [],
       "fps": 3,
       "gpu": [],
       "date": "2026-11-26",
-      "status": null
+      "changed": null,
+      "stats": {
+        "state": "unknown",
+        "stars": null,
+        "forks": null,
+        "issues": null,
+        "weekly": null,
+        "pushed": null,
+        "notice": null
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": null
     },
     {
       "id": "omonkey",
@@ -221,10 +428,27 @@
         1,
         0
       ],
+      "claims": [],
       "fps": 5,
       "gpu": [],
       "date": "2026-11-24",
-      "status": null
+      "changed": null,
+      "stats": {
+        "state": "unknown",
+        "stars": null,
+        "forks": null,
+        "issues": null,
+        "weekly": null,
+        "pushed": null,
+        "notice": null
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": null
     },
     {
       "id": "cgbj",
@@ -238,10 +462,27 @@
         1,
         0.8
       ],
+      "claims": [],
       "fps": 25,
       "gpu": [],
       "date": "2026-11-26",
-      "status": null
+      "changed": null,
+      "stats": {
+        "state": "unknown",
+        "stars": null,
+        "forks": null,
+        "issues": null,
+        "weekly": null,
+        "pushed": null,
+        "notice": null
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": 0.85
     },
     {
       "id": "victory-gta6",
@@ -255,12 +496,33 @@
         1,
         0
       ],
+      "claims": [],
       "fps": 3,
       "gpu": [
         "NVIDIA"
       ],
       "date": "2026-11-24",
-      "status": "仓库不可用"
+      "changed": "2026-12-01",
+      "stats": {
+        "state": "restricted",
+        "stars": 3396,
+        "forks": 1003,
+        "issues": 1225,
+        "weekly": 100,
+        "pushed": "2026-12-01",
+        "notice": "2026-12-01"
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": null,
+      "probe": {
+        "state": "restricted",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "marvis",
@@ -274,12 +536,33 @@
         1,
         0
       ],
+      "claims": [],
       "fps": 1,
       "gpu": [
         "AMD"
       ],
       "date": "2026-11-26",
-      "status": "仓库不可用"
+      "changed": "2026-11-26",
+      "stats": {
+        "state": "restricted",
+        "stars": 14667,
+        "forks": 2713,
+        "issues": 2499,
+        "weekly": 100,
+        "pushed": "2026-11-25",
+        "notice": "2026-12-01"
+      },
+      "foundation": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "stability": null,
+      "probe": {
+        "state": "restricted",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "xbox-emulator",
@@ -293,10 +576,36 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-23",
-      "status": null
+      "changed": "2026-11-23",
+      "stats": {
+        "state": "unknown",
+        "stars": 1817,
+        "forks": 117,
+        "issues": 57,
+        "weekly": 0,
+        "pushed": "2026-11-25",
+        "notice": null
+      },
+      "foundation": [
+        0.85,
+        0.35,
+        0.7,
+        0.8
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "open",
+        "stars": 1797,
+        "forks": 114,
+        "issues": 55,
+        "pushed": "2026-11-25",
+        "weekly": 0
+      }
     },
     {
       "id": "xcl",
@@ -310,13 +619,34 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "AMD",
         "NVIDIA"
       ],
       "date": "2026-11-24",
-      "status": "仓库不可用"
+      "changed": "2026-12-02",
+      "stats": {
+        "state": "restricted",
+        "stars": 9080,
+        "forks": 1242,
+        "issues": 1841,
+        "weekly": 100,
+        "pushed": "2026-12-03",
+        "notice": "2026-12-03"
+      },
+      "foundation": [
+        0.9,
+        0.9,
+        0.85,
+        0.9
+      ],
+      "stability": null,
+      "probe": {
+        "state": "restricted",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "scarlettx",
@@ -330,10 +660,36 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-22",
-      "status": null
+      "changed": "2026-11-22",
+      "stats": {
+        "state": "unknown",
+        "stars": 273,
+        "forks": 23,
+        "issues": 28,
+        "weekly": 0,
+        "pushed": "2026-11-22",
+        "notice": null
+      },
+      "foundation": [
+        0.8,
+        0,
+        0.6,
+        0.85
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "open",
+        "stars": 271,
+        "forks": 23,
+        "issues": 24,
+        "pushed": "2026-11-22",
+        "weekly": 0
+      }
     },
     {
       "id": "tuxbox",
@@ -347,12 +703,33 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "NVIDIA"
       ],
       "date": "2026-11-25",
-      "status": "仓库不可用"
+      "changed": "2026-12-01",
+      "stats": {
+        "state": "restricted",
+        "stars": 423,
+        "forks": 61,
+        "issues": 42,
+        "weekly": 100,
+        "pushed": "2026-12-03",
+        "notice": "2026-12-03"
+      },
+      "foundation": [
+        0.6,
+        0.3,
+        0.5,
+        0.6
+      ],
+      "stability": null,
+      "probe": {
+        "state": "restricted",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "americas-recomp",
@@ -366,10 +743,31 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-23",
-      "status": "仓库不可用"
+      "changed": "2026-11-22",
+      "stats": {
+        "state": "missing",
+        "stars": 586,
+        "forks": 89,
+        "issues": 22,
+        "weekly": 100,
+        "pushed": "2026-11-23",
+        "notice": null
+      },
+      "foundation": [
+        0.65,
+        0.9,
+        0.3,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "state": "missing",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "leonida",
@@ -383,10 +781,31 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-23",
-      "status": "仓库不可用"
+      "changed": "2026-11-23",
+      "stats": {
+        "state": "missing",
+        "stars": 32312,
+        "forks": 2950,
+        "issues": 4875,
+        "weekly": 100,
+        "pushed": "2026-11-23",
+        "notice": "2026-11-24"
+      },
+      "foundation": [
+        0.7,
+        0.9,
+        0.5,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "state": "missing",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "openscarlett",
@@ -400,13 +819,34 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "NVIDIA",
         "Intel"
       ],
       "date": "2026-11-23",
-      "status": "仓库不可用"
+      "changed": "2026-12-02",
+      "stats": {
+        "state": "restricted",
+        "stars": 109,
+        "forks": 16,
+        "issues": 21,
+        "weekly": 100,
+        "pushed": "2026-12-02",
+        "notice": "2026-12-03"
+      },
+      "foundation": [
+        0.65,
+        0.45,
+        0.5,
+        0.15
+      ],
+      "stability": null,
+      "probe": {
+        "state": "restricted",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "scarlett-layer",
@@ -420,12 +860,33 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "NVIDIA"
       ],
       "date": "2026-11-24",
-      "status": null
+      "changed": "2026-11-24",
+      "stats": {
+        "state": "unknown",
+        "stars": 47,
+        "forks": 2,
+        "issues": 3,
+        "weekly": 0,
+        "pushed": "2026-11-24",
+        "notice": null
+      },
+      "foundation": [
+        0.6,
+        0.2,
+        0.35,
+        0.25
+      ],
+      "stability": null,
+      "probe": {
+        "state": "error",
+        "failedAt": "2026-12-31"
+      }
     },
     {
       "id": "xbox2windows",
@@ -439,6 +900,7 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "NVIDIA",
@@ -446,7 +908,27 @@
         "Intel"
       ],
       "date": "2026-11-24",
-      "status": "仓库不可用"
+      "changed": "2026-12-03",
+      "stats": {
+        "state": "restricted",
+        "stars": 2095,
+        "forks": 242,
+        "issues": 246,
+        "weekly": 100,
+        "pushed": "2026-12-03",
+        "notice": "2026-12-03"
+      },
+      "foundation": [
+        0.4,
+        0.25,
+        0.25,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "state": "restricted",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "anyxboxx",
@@ -456,9 +938,12 @@
         0,
         0,
         0,
-        0,
+        null,
         0,
         0
+      ],
+      "claims": [
+        "场景"
       ],
       "fps": null,
       "gpu": [
@@ -466,7 +951,27 @@
         "AMD"
       ],
       "date": "2026-11-25",
-      "status": "仓库不可用"
+      "changed": "2026-11-27",
+      "stats": {
+        "state": "restricted",
+        "stars": 600,
+        "forks": 113,
+        "issues": 109,
+        "weekly": 100,
+        "pushed": "2026-12-01",
+        "notice": "2026-12-01"
+      },
+      "foundation": [
+        0.65,
+        0.15,
+        0.15,
+        0.15
+      ],
+      "stability": null,
+      "probe": {
+        "state": "restricted",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "keylime",
@@ -480,10 +985,36 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-25",
-      "status": null
+      "changed": "2026-11-30",
+      "stats": {
+        "state": "unknown",
+        "stars": 4,
+        "forks": 0,
+        "issues": 0,
+        "weekly": 0,
+        "pushed": "2026-11-30",
+        "notice": null
+      },
+      "foundation": [
+        0.5,
+        0.1,
+        0.35,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "open",
+        "stars": 4,
+        "forks": 0,
+        "issues": 0,
+        "pushed": "2026-11-30",
+        "weekly": 0
+      }
     },
     {
       "id": "xvalkyrie",
@@ -497,10 +1028,36 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-25",
-      "status": null
+      "changed": "2026-11-30",
+      "stats": {
+        "state": "unknown",
+        "stars": 252,
+        "forks": 17,
+        "issues": 15,
+        "weekly": 0,
+        "pushed": "2026-12-04",
+        "notice": null
+      },
+      "foundation": [
+        0.6,
+        0.1,
+        0.35,
+        0.15
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "open",
+        "stars": 256,
+        "forks": 18,
+        "issues": 15,
+        "pushed": "2026-12-04",
+        "weekly": 0
+      }
     },
     {
       "id": "gtavi-recomp",
@@ -514,10 +1071,31 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-21",
-      "status": null
+      "changed": "2026-11-28",
+      "stats": {
+        "state": "unknown",
+        "stars": 100,
+        "forks": 14,
+        "issues": 2,
+        "weekly": 0,
+        "pushed": "2026-11-27",
+        "notice": null
+      },
+      "foundation": [
+        0.3,
+        0.3,
+        0.2,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "state": "error",
+        "failedAt": "2026-12-31"
+      }
     },
     {
       "id": "anyxboxseries",
@@ -528,15 +1106,43 @@
         0,
         0,
         0,
-        0,
+        null,
         0
+      ],
+      "claims": [
+        "操作"
       ],
       "fps": null,
       "gpu": [
         "NVIDIA"
       ],
       "date": "2026-11-22",
-      "status": null
+      "changed": "2026-12-11",
+      "stats": {
+        "state": "unknown",
+        "stars": 5,
+        "forks": 3,
+        "issues": 1,
+        "weekly": 31,
+        "pushed": "2026-12-11",
+        "notice": null
+      },
+      "foundation": [
+        0.25,
+        0.05,
+        0.1,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "open",
+        "stars": 5,
+        "forks": 3,
+        "issues": 1,
+        "pushed": "2026-12-31",
+        "weekly": 20
+      }
     },
     {
       "id": "scarab",
@@ -550,10 +1156,36 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-23",
-      "status": null
+      "changed": "2026-11-23",
+      "stats": {
+        "state": "unknown",
+        "stars": 6,
+        "forks": 1,
+        "issues": 0,
+        "weekly": 0,
+        "pushed": "2026-12-01",
+        "notice": null
+      },
+      "foundation": [
+        0.25,
+        0,
+        0.15,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "open",
+        "stars": 6,
+        "forks": 1,
+        "issues": 0,
+        "pushed": "2026-12-01",
+        "weekly": 0
+      }
     },
     {
       "id": "anybox",
@@ -567,10 +1199,35 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-23",
-      "status": null
+      "changed": "2026-11-26",
+      "stats": {
+        "state": "unknown",
+        "stars": 6,
+        "forks": 1,
+        "issues": 0,
+        "weekly": 0,
+        "pushed": "2026-11-26",
+        "notice": null
+      },
+      "foundation": [
+        0.35,
+        0,
+        0,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "archived",
+        "stars": 6,
+        "forks": 1,
+        "issues": 0,
+        "pushed": "2026-11-26"
+      }
     },
     {
       "id": "percyscarlett",
@@ -584,12 +1241,38 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "NVIDIA"
       ],
       "date": "2026-11-24",
-      "status": null
+      "changed": "2026-11-25",
+      "stats": {
+        "state": "unknown",
+        "stars": 58,
+        "forks": 5,
+        "issues": 3,
+        "weekly": 0,
+        "pushed": "2026-11-29",
+        "notice": null
+      },
+      "foundation": [
+        0.3,
+        0.15,
+        0.1,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "open",
+        "stars": 63,
+        "forks": 5,
+        "issues": 3,
+        "pushed": "2026-11-29",
+        "weekly": 0
+      }
     },
     {
       "id": "grandtheftxbox",
@@ -603,10 +1286,31 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-21",
-      "status": "仓库不可用"
+      "changed": null,
+      "stats": {
+        "state": "missing",
+        "stars": 5,
+        "forks": 1,
+        "issues": 0,
+        "weekly": 5,
+        "pushed": "2026-11-20",
+        "notice": null
+      },
+      "foundation": [
+        0.15,
+        0,
+        0,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "state": "missing",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "scarlett-windows-compat",
@@ -620,10 +1324,31 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-22",
-      "status": null
+      "changed": "2026-11-24",
+      "stats": {
+        "state": "unknown",
+        "stars": 5,
+        "forks": 2,
+        "issues": 14,
+        "weekly": 0,
+        "pushed": "2026-11-25",
+        "notice": null
+      },
+      "foundation": [
+        0.05,
+        0,
+        0,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "state": "missing",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "dedsec",
@@ -637,12 +1362,38 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "NVIDIA"
       ],
       "date": "2026-11-23",
-      "status": null
+      "changed": "2026-11-24",
+      "stats": {
+        "state": "unknown",
+        "stars": 16,
+        "forks": 1,
+        "issues": 6,
+        "weekly": 0,
+        "pushed": "2026-12-06",
+        "notice": null
+      },
+      "foundation": [
+        0.15,
+        0.2,
+        0.1,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "open",
+        "stars": 15,
+        "forks": 1,
+        "issues": 6,
+        "pushed": "2026-12-06",
+        "weekly": 0
+      }
     },
     {
       "id": "xbgtasix",
@@ -656,10 +1407,36 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-24",
-      "status": null
+      "changed": "2026-12-10",
+      "stats": {
+        "state": "unknown",
+        "stars": 12,
+        "forks": 3,
+        "issues": 1,
+        "weekly": 69,
+        "pushed": "2026-12-10",
+        "notice": null
+      },
+      "foundation": [
+        0.2,
+        0,
+        0.25,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "open",
+        "stars": 12,
+        "forks": 3,
+        "issues": 1,
+        "pushed": "2026-12-10",
+        "weekly": 0
+      }
     },
     {
       "id": "seriesx-emulator",
@@ -673,12 +1450,33 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "AMD"
       ],
       "date": "2026-11-23",
-      "status": "仓库不可用"
+      "changed": "2026-11-25",
+      "stats": {
+        "state": "missing",
+        "stars": 4,
+        "forks": 1,
+        "issues": 1,
+        "weekly": 17,
+        "pushed": "2026-11-25",
+        "notice": null
+      },
+      "foundation": [
+        0.15,
+        0,
+        0,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "state": "missing",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "gta6-compat-layer",
@@ -692,12 +1490,38 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "AMD"
       ],
       "date": "2026-11-25",
-      "status": null
+      "changed": "2026-11-25",
+      "stats": {
+        "state": "unknown",
+        "stars": 11,
+        "forks": 2,
+        "issues": 1,
+        "weekly": 0,
+        "pushed": "2026-11-26",
+        "notice": null
+      },
+      "foundation": [
+        0.15,
+        0,
+        0,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "open",
+        "stars": 11,
+        "forks": 2,
+        "issues": 1,
+        "pushed": "2026-12-26",
+        "weekly": 1
+      }
     },
     {
       "id": "xlaunchvi",
@@ -711,12 +1535,33 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "NVIDIA"
       ],
       "date": "2026-11-23",
-      "status": "仓库不可用"
+      "changed": "2026-11-23",
+      "stats": {
+        "state": "missing",
+        "stars": 10,
+        "forks": 3,
+        "issues": 56,
+        "weekly": 5,
+        "pushed": "2026-11-25",
+        "notice": null
+      },
+      "foundation": [
+        0.3,
+        0.05,
+        0.2,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "state": "missing",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "openscarlett-ce",
@@ -730,13 +1575,39 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "NVIDIA",
         "Intel"
       ],
       "date": "2026-11-24",
-      "status": null
+      "changed": "2026-11-24",
+      "stats": {
+        "state": "unknown",
+        "stars": 105,
+        "forks": 5,
+        "issues": 3,
+        "weekly": 0,
+        "pushed": "2026-11-25",
+        "notice": null
+      },
+      "foundation": [
+        0.7,
+        0.15,
+        0.6,
+        0.6
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "open",
+        "stars": 105,
+        "forks": 6,
+        "issues": 3,
+        "pushed": "2026-11-25",
+        "weekly": 0
+      }
     },
     {
       "id": "port-of-the-americas",
@@ -750,12 +1621,33 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "AMD"
       ],
       "date": "2026-11-25",
-      "status": "仓库不可用"
+      "changed": null,
+      "stats": {
+        "state": "missing",
+        "stars": 16,
+        "forks": 3,
+        "issues": 0,
+        "weekly": 88,
+        "pushed": "2026-11-25",
+        "notice": null
+      },
+      "foundation": [
+        0.5,
+        0.1,
+        0.35,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "state": "missing",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "five-star-recomp",
@@ -769,10 +1661,31 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-25",
-      "status": "仓库不可用"
+      "changed": "2026-12-01",
+      "stats": {
+        "state": "missing",
+        "stars": 240,
+        "forks": 19,
+        "issues": 7,
+        "weekly": 100,
+        "pushed": "2026-12-02",
+        "notice": null
+      },
+      "foundation": [
+        0.35,
+        0.2,
+        0.2,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "state": "missing",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "g6recomp",
@@ -786,10 +1699,31 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [],
       "date": "2026-11-23",
-      "status": "仓库不可用"
+      "changed": null,
+      "stats": {
+        "state": "missing",
+        "stars": 17,
+        "forks": 2,
+        "issues": 3,
+        "weekly": 0,
+        "pushed": "2026-11-24",
+        "notice": null
+      },
+      "foundation": [
+        0.3,
+        0.05,
+        0,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "state": "missing",
+        "checked": "2026-12-31"
+      }
     },
     {
       "id": "gta6-boottest",
@@ -803,12 +1737,38 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "AMD"
       ],
       "date": "2026-11-24",
-      "status": null
+      "changed": null,
+      "stats": {
+        "state": "unknown",
+        "stars": 47,
+        "forks": 4,
+        "issues": 2,
+        "weekly": 0,
+        "pushed": "2026-11-24",
+        "notice": null
+      },
+      "foundation": [
+        0.5,
+        0.05,
+        0.2,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "open",
+        "stars": 46,
+        "forks": 4,
+        "issues": 2,
+        "pushed": "2026-11-24",
+        "weekly": 0
+      }
     },
     {
       "id": "palmetto",
@@ -822,12 +1782,968 @@
         0,
         0
       ],
+      "claims": [],
       "fps": null,
       "gpu": [
         "NVIDIA"
       ],
       "date": "2026-11-25",
-      "status": "已归档"
+      "changed": "2026-11-28",
+      "stats": {
+        "state": "archived",
+        "stars": 20,
+        "forks": 5,
+        "issues": 0,
+        "weekly": 0,
+        "pushed": "2026-11-28",
+        "notice": null
+      },
+      "foundation": [
+        0.5,
+        0.3,
+        0.3,
+        0
+      ],
+      "stability": null,
+      "probe": {
+        "checked": "2026-12-31",
+        "state": "archived",
+        "stars": 20,
+        "forks": 5,
+        "issues": 0,
+        "pushed": "2026-11-28"
+      }
     }
-  ]
+  ],
+  "queue": {
+    "records": [
+      {
+        "name": "LNX-victory",
+        "language": "Rust",
+        "stars": 25,
+        "updated": "2026-12-11",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "mandy-port",
+        "language": "Rust",
+        "stars": 6,
+        "updated": "2026-12-02",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "ScarlettEdge",
+        "language": "C++",
+        "stars": 1,
+        "updated": "2026-11-27",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "MiniVI",
+        "language": "Rust",
+        "stars": 373,
+        "updated": "2026-12-11",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "Project-VI",
+        "language": "Rust",
+        "stars": 1,
+        "updated": "2026-11-30",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "betterxen",
+        "language": "C++",
+        "stars": 5,
+        "updated": "2026-11-28",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "vesper",
+        "language": "Rust",
+        "stars": 178,
+        "updated": "2026-12-05",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "El1xr",
+        "language": "Python",
+        "stars": 42,
+        "updated": "2026-12-01",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "openrage",
+        "language": "Rust",
+        "stars": 47,
+        "updated": "2026-12-08",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "VIspot",
+        "language": "C",
+        "stars": 9,
+        "updated": "2026-12-04",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "ApexVI",
+        "language": "Rust",
+        "stars": 6,
+        "updated": "2026-12-05",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "NVIctory",
+        "language": "Rust",
+        "stars": 2,
+        "updated": "2026-11-29",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "sixth-star",
+        "language": "Rust",
+        "stars": 3,
+        "updated": "2026-11-29",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "VIctibard",
+        "language": "Rust",
+        "stars": 1,
+        "updated": "2026-11-30",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "NonbigR",
+        "language": "Rust",
+        "stars": 2,
+        "updated": "2026-12-09",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "OpenEra",
+        "language": "C++",
+        "stars": 234,
+        "updated": "2026-12-01",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "xHoly",
+        "language": "Rust",
+        "stars": 2,
+        "updated": "2026-11-30",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "ink",
+        "language": "C++",
+        "stars": 1,
+        "updated": "2026-12-07",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "port-gellhorn",
+        "language": "Rust",
+        "stars": 4,
+        "updated": "2026-12-03",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "ink-box",
+        "language": "C++",
+        "stars": 1,
+        "updated": "2026-12-02",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "Tequesta",
+        "language": "Rust",
+        "stars": 23,
+        "updated": "2026-12-02",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "extreme",
+        "language": "Rust",
+        "stars": 1,
+        "updated": "2026-12-06",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "dingus-schmingus",
+        "language": "HLSL",
+        "stars": 0,
+        "updated": "2026-12-06",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "butucas-build",
+        "language": "Rust",
+        "stars": 16,
+        "updated": "2026-12-08",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "VictoryX",
+        "language": "HLSL",
+        "stars": 17,
+        "updated": "2026-12-11",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "S3-VIctoryF",
+        "language": "Rust",
+        "stars": 1,
+        "updated": "2026-12-04",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "blackwall-core",
+        "language": "C++",
+        "stars": 0,
+        "updated": "2026-12-09",
+        "platform": "社区汇总"
+      },
+      {
+        "name": "strata",
+        "language": "Rust",
+        "stars": 46,
+        "updated": "2026-12-08",
+        "platform": "社区汇总"
+      }
+    ],
+    "duplicate": 2,
+    "unsafe": 0,
+    "thin": 0
+  },
+  "riskCounts": {
+    "copies": 138,
+    "networks": 104,
+    "lures": 3
+  },
+  "history": [
+    {
+      "date": "2026-11-24",
+      "leader": "omonkey",
+      "score": 71.7,
+      "average": 71.3,
+      "active": 17,
+      "playable": 4,
+      "values": {
+        "omonkey": 71.7,
+        "cgbj": 71.3,
+        "victory-gta6": 71,
+        "suri": 71,
+        "marvis": 60,
+        "xcl": 55,
+        "xbox2windows": 45,
+        "tuxbox": 40,
+        "leonida": 25,
+        "xbox-emulator": 17.4,
+        "scarlettx": 14.6,
+        "openscarlett-ce": 13.6,
+        "americas-recomp": 12.1,
+        "openscarlett": 12,
+        "scarlett-layer": 9.6,
+        "xvalkyrie": 8.7,
+        "anyxboxx": 7.8
+      }
+    },
+    {
+      "date": "2026-11-25",
+      "leader": "AvatarManz",
+      "score": 80.3,
+      "average": 80.2,
+      "active": 16,
+      "playable": 12,
+      "values": {
+        "avatarmanz": 80.3,
+        "notnozy": 80.3,
+        "darkworldhm": 80,
+        "belobug": 76.3,
+        "doomsday": 76.3,
+        "dexnom": 76,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "cgbj": 71.3,
+        "victory-gta6": 71,
+        "suri": 71,
+        "marvis": 60,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-11-26",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85,
+      "active": 17,
+      "playable": 14,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-11-27",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-11-28",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-11-29",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-11-30",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-12-01",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-12-02",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-12-03",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-12-04",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-12-06",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-12-07",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-12-08",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-12-09",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-12-10",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    },
+    {
+      "date": "2026-12-11",
+      "leader": "CGBJ",
+      "score": 86.3,
+      "average": 85.4,
+      "active": 18,
+      "playable": 15,
+      "values": {
+        "cgbj": 86.3,
+        "belobug": 85.3,
+        "victory-nvidia": 84.7,
+        "notnozy": 83.3,
+        "darkworldhm": 83,
+        "avatarmanz": 80.3,
+        "doomsday": 79.3,
+        "suri": 79,
+        "dexnom": 76,
+        "kelvaroq": 75.8,
+        "vitoriabr": 72.3,
+        "omonkey": 71.7,
+        "zettrox": 71.7,
+        "victory-gta6": 71,
+        "marvis": 70.3,
+        "xcl": 55,
+        "leonida": 25,
+        "americas-recomp": 12.1
+      }
+    }
+  ],
+  "gaps": [
+    "2026-11-21",
+    "2026-11-22",
+    "2026-11-23"
+  ],
+  "scout": {
+    "date": "2026-12-31",
+    "sources": [
+      {
+        "name": "GitHub",
+        "status": "ok",
+        "total": 50
+      },
+      {
+        "name": "GitLab",
+        "status": "ok",
+        "total": 4
+      }
+    ],
+    "records": [
+      {
+        "name": "PengVIn",
+        "language": "Rust",
+        "stars": 10,
+        "updated": "2026-12-24",
+        "platform": "GitHub"
+      },
+      {
+        "name": "VIctory-Nordic",
+        "language": "Rust",
+        "stars": 0,
+        "updated": "2026-11-30",
+        "platform": "GitHub"
+      },
+      {
+        "name": "GTAVI-Bench",
+        "language": "Rust",
+        "stars": 6,
+        "updated": "2026-12-06",
+        "platform": "GitHub"
+      },
+      {
+        "name": "RikoOs",
+        "language": "Python",
+        "stars": 4,
+        "updated": "2026-12-01",
+        "platform": "GitHub"
+      },
+      {
+        "name": "kilo-nvidia",
+        "language": "Rust",
+        "stars": 3,
+        "updated": "2026-12-03",
+        "platform": "GitHub"
+      },
+      {
+        "name": "vodka-gta6",
+        "language": "Go",
+        "stars": 5,
+        "updated": "2026-12-27",
+        "platform": "GitHub"
+      },
+      {
+        "name": "ps5-emutrack",
+        "language": "HTML",
+        "stars": 3,
+        "updated": "2026-12-29",
+        "platform": "GitHub"
+      },
+      {
+        "name": "SangriaVI",
+        "language": "Rust",
+        "stars": 11,
+        "updated": "2026-12-31",
+        "platform": "GitHub"
+      },
+      {
+        "name": "victory-arc-b580",
+        "language": "PowerShell",
+        "stars": 10,
+        "updated": "2026-12-13",
+        "platform": "GitHub"
+      },
+      {
+        "name": "Blender-Tools-VI",
+        "language": "Python",
+        "stars": 3,
+        "updated": "2026-12-26",
+        "platform": "GitHub"
+      },
+      {
+        "name": "VICE-by-CUELLO",
+        "language": null,
+        "stars": 2,
+        "updated": "2026-11-25",
+        "platform": "GitHub"
+      },
+      {
+        "name": "Jupiter-VI",
+        "language": "Rust",
+        "stars": 3,
+        "updated": "2026-11-29",
+        "platform": "GitHub"
+      },
+      {
+        "name": "scarlett-metal4-renderer-fixes",
+        "language": null,
+        "stars": 3,
+        "updated": "2026-12-07",
+        "platform": "GitHub"
+      },
+      {
+        "name": "leonida-rtx3090-bringup",
+        "language": "Python",
+        "stars": 2,
+        "updated": "2026-12-04",
+        "platform": "GitHub"
+      },
+      {
+        "name": "gta-vi-nix",
+        "language": "Nix",
+        "stars": 0,
+        "updated": "2026-12-28",
+        "platform": "GitHub"
+      },
+      {
+        "name": "gtaVI",
+        "language": "Rust",
+        "stars": 0,
+        "updated": "2026-11-25",
+        "platform": "GitHub"
+      },
+      {
+        "name": "gta6-mac-compatibility-report",
+        "language": "Python",
+        "stars": 0,
+        "updated": "2026-12-01",
+        "platform": "GitHub"
+      },
+      {
+        "name": "RxVI-GTA-VI-Compatibility-Shader-Recompilation-Project",
+        "language": null,
+        "stars": 0,
+        "updated": "2026-11-29",
+        "platform": "GitHub"
+      },
+      {
+        "name": "FlamingoEngine",
+        "language": null,
+        "stars": 0,
+        "updated": "2026-12-08",
+        "platform": "GitHub"
+      },
+      {
+        "name": "Theseus-Studio",
+        "language": "Rust",
+        "stars": 2,
+        "updated": "2026-12-23",
+        "platform": "GitHub"
+      },
+      {
+        "name": "Noctyx-nvidia-1",
+        "language": "HTML",
+        "stars": 0,
+        "updated": "2026-12-01",
+        "platform": "GitHub"
+      },
+      {
+        "name": "larp-Maxx",
+        "language": "HLSL",
+        "stars": 2,
+        "updated": "2026-12-14",
+        "platform": "GitHub"
+      },
+      {
+        "name": "Resenha-6-RVI",
+        "language": "Rust",
+        "stars": 1,
+        "updated": "2026-12-02",
+        "platform": "GitHub"
+      },
+      {
+        "name": "ProjectVI",
+        "language": null,
+        "stars": 0,
+        "updated": "2026-11-23",
+        "platform": "GitHub"
+      },
+      {
+        "name": "larp-rpc",
+        "language": "Rust",
+        "stars": 0,
+        "updated": "2026-12-11",
+        "platform": "GitHub"
+      },
+      {
+        "name": "GTA-VI-PORT-VULKAN",
+        "language": "C++",
+        "stars": 1,
+        "updated": "2026-12-13",
+        "platform": "GitHub"
+      },
+      {
+        "name": "RPF9-Studio",
+        "language": "Rust",
+        "stars": 3,
+        "updated": "2026-12-06",
+        "platform": "GitHub"
+      },
+      {
+        "name": "GTA-VI-Victory-Nvidia-AMD-Recompile",
+        "language": null,
+        "stars": 1,
+        "updated": "2026-12-31",
+        "platform": "GitHub"
+      }
+    ],
+    "duplicate": 1,
+    "unsafe": 5,
+    "thin": 20
+  }
 }

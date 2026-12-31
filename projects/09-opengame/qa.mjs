@@ -24,7 +24,10 @@ export async function verify(spec, engine, { trailer = false, events } = {}) {
   let browser
   try {
     await writeFile(file, html)
-    browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' })
+    browser = await chromium.launch({
+      channel: process.env.CHROME_CHANNEL || 'chrome',
+      args: ['--enable-unsafe-swiftshader'],
+    })
     const page = await browser.newPage({ viewport, offline: true, hasTouch: true, reducedMotion: 'reduce' })
     page.setDefaultTimeout(8000)
     const issues = []
