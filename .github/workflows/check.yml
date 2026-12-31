@@ -1,0 +1,95 @@
+name: Verify projects
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v7
+        with: {node-version: 24}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.12'}
+      - name: Prepare the media and virtual display tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg xvfb xauth
+          python -m pip install -r projects/06-crossdesk/requirements.txt
+      - name: 01 · Local clip and subtitle pipeline
+        working-directory: projects/01-autoclip
+        run: sh test.sh
+      - name: Browser and plugin projects
+        run: |
+          for project in 02-unslop 04-portwatch-vi 06-crossdesk 11-plugins 13-pixelfx 15-ego-lite; do
+            echo "::group::$project"
+            (cd "projects/$project" && npm ci && sh test.sh)
+            echo "::endgroup::"
+          done
+      - name: 06 · Native capture and input in an isolated virtual display
+        working-directory: projects/06-crossdesk
+        run: python verify_x11.py
+  system:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.12'}
+      - name: Install assembler, emulator and kernel headers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends nasm qemu-system-x86 seabios linux-headers-generic
+          python -m pip install -r projects/07-llm-asm/requirements.txt
+      - name: 07 · x86-64 ELF and BIOS boot
+        working-directory: projects/07-llm-asm
+        run: sh test.sh
+      - name: 10 + 16 · User space tests and kernel builds
+        run: |
+          export KDIR=$(ls -d /usr/src/linux-headers-*-generic | sort -V | tail -1)
+          test -f "$KDIR/Makefile"
+          (cd projects/10-nvdriver && sh test.sh)
+          (cd projects/16-xnulinux && sh test.sh)
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.12'}
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: projects/14-tailcat/go.mod
+          cache-dependency-path: projects/14-tailcat/go.sum
+      - name: 08 · Stitch tool protocol
+        run: cd projects/08-stitch-skills && sh test.sh
+      - name: 14 · Encrypted transfer between separate processes
+        run: cd projects/14-tailcat && sh test.sh
+      - name: 18 · Tool gateway
+        run: cd projects/18-treg && sh test.sh
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.12'}
+      - name: 17 · Mach-O runtime
+        shell: bash
+        working-directory: projects/17-wsm
+        run: |
+          python -m pip install -r requirements.txt
+          sh test.sh
+      - name: 12 · Swift replay and UDP
+        if: runner.os == 'macOS'
+        working-directory: projects/12-reloc
+        run: sh test.sh

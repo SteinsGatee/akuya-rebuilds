@@ -1,0 +1,134 @@
+import base64
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import importlib.util
+import io
+import json
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+
+
+def load(name, script):
+    module = importlib.util.spec_from_file_location(script, f"skills/stitch-{name}/scripts/{script}.py")
+    obj = importlib.util.module_from_spec(module)
+    module.loader.exec_module(obj)
+    return obj
+
+
+plan = load("brief", "plan")
+stitch = load("roundtrip", "stitch")
+audit = load("review", "audit")
+variants = load("variants", "compare")
+
+
+class MockMCP(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        packet = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.server.packets.append(packet)
+        method, params = packet["method"], packet["params"]
+        if self.headers["X-Goog-Api-Key"] != "mock-only":
+            return self.send_error(401)
+        if method == "initialize":
+            reply = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}}
+        elif self.headers["Mcp-Session-Id"] != "session-1" or self.headers["MCP-Protocol-Version"] != "2025-06-18":
+            return self.send_error(400)
+        elif method == "notifications/initialized":
+            self.send_response(202)
+            self.end_headers()
+            return
+        elif method == "tools/list" and not params:
+            reply = {"tools": [{"name":"get_screen"}], "nextCursor": "next"}
+        elif method == "tools/list" and params["cursor"] == "next":
+            reply = {"tools": [{"name":"generate_screen_from_text", "inputSchema": {
+                "type":"object", "required":["projectId", "prompt", "deviceType"]}}]}
+        elif method == "tools/call":
+            reply = {"content": [{"type": "resource", "resource": {
+                "uri":"screen://demo", "mimeType":"text/html", "text":Path("examples/second.html").read_text()
+            }}]}
+        else:
+            return self.send_error(400)
+        payload = json.dumps({"jsonrpc": "2.0", "id": packet["id"], "result": reply})
+        self.send_response(200)
+        if method == "initialize":
+            self.send_header("Mcp-Session-Id", "session-1")
+        if method == "tools/call":
+            self.send_header("Content-Type", "text/event-stream")
+            payload = ': ping\n\ndata: {"jsonrpc":"2.0","method":"notifications/progress"}\n\n' + "data: " + payload + "\n\n"
+        else:
+            self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(payload.encode())
+
+
+class TestWorkshop(unittest.TestCase):
+    def setUp(self):
+        self.brief = json.loads(Path("examples/brief.json").read_text())
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.out = Path(folder.name) / "export"
+
+    def test_brief_preserves_task_and_versions(self):
+        request = plan.make_plan(self.brief)
+        self.assertIn(self.brief["task"], request["arguments"]["prompt"])
+        self.brief["api"] = "v2"
+        request = plan.make_plan(self.brief)
+        self.assertEqual(request["name"], "conversation_send_message")
+        self.assertIn("MOBILE", request["arguments"]["text"])
+        self.brief["sections"] = []
+        with self.assertRaises(ValueError):
+            plan.make_plan(self.brief)
+
+    def test_real_loopback_http_json_sse_session_validation_and_artifacts(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), MockMCP)
+        server.packets = []
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        client = stitch.Client("mock-only", f"http://127.0.0.1:{server.server_port}/mcp")
+        client.connect()
+        value = client.call(plan.make_plan(self.brief))
+        self.assertEqual([p["method"] for p in server.packets],
+                         ["initialize", "notifications/initialized", "tools/list", "tools/list", "tools/call"])
+        self.assertEqual(stitch.unpack(value, self.out), ["screen-1.html"])
+        self.assertEqual((self.out / "screen-1.html").read_text(), Path("examples/second.html").read_text())
+        with self.assertRaisesRegex(ValueError, "缺少参数"):
+            client.call({"name": "generate_screen_from_text", "arguments": {}})
+        with self.assertRaisesRegex(ValueError, "没有该工具"):
+            client.call({"name": "other", "arguments": {}})
+        self.assertEqual(sum(p["method"] == "tools/call" for p in server.packets), 1)
+
+    def test_sse_missing_response(self):
+        with self.assertRaises(ValueError):
+            stitch.event_response(io.BytesIO(b'data: {"id":4}\n\n'), 3)
+
+    def test_artifact_names_are_local_and_no_overwrite(self):
+        png = b'\x89PNG\r\n\x1a\n'
+        content = {"content":[{"type":"image", "mimeType":"image/png", "data":base64.b64encode(png).decode(),
+                               "name":"../../outside.png"}]}
+        stitch.unpack(content, self.out)
+        self.assertEqual((self.out/"screen-1.png").read_bytes(), png)
+        with self.assertRaises(FileExistsError):
+            stitch.unpack(content, self.out)
+
+    def test_review_and_variants(self):
+        first, second = (audit.inspect(Path(f"examples/{name}.html").read_text()) for name in ("first", "second"))
+        result = variants.compare(first, second)
+        self.assertIn("缺少 viewport", first["issues"])
+        self.assertEqual(result["issuesAfter"], [])
+        self.assertEqual(result["variables"]["--route"], ["#8aa0bb", "#143f68"])
+        self.assertEqual(result["actionsRemoved"], [])
+        broken = audit.inspect('<h1>Header</h1><button id="a"></button><img id="a">')
+        self.assertEqual(variants.compare(first, broken)["actionsRemoved"], ["开启提醒"])
+        self.assertEqual(len(broken["issues"]), 4)
+
+    def test_missing_key(self):
+        with self.assertRaises(ValueError):
+            stitch.Client(None)
+
+
+if __name__ == "__main__":
+    unittest.main()

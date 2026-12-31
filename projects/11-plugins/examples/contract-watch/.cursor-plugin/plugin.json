@@ -1,0 +1,6 @@
+{
+  "name": "contract-watch",
+  "description": "把 JSON 接口样本的字段变化定位到路径，区分类型变化、缺少和新增。",
+  "version": "1.0.0",
+  "keywords": ["api", "json", "comparison"]
+}

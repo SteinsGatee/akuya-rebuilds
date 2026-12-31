@@ -1,0 +1,7 @@
+[
+  { "action": "open", "url": "http://127.0.0.1:4319/" },
+  { "action": "fill", "target": "收货城市", "text": "杭州" },
+  { "action": "select", "target": "送达时段", "label": "下午" },
+  { "action": "click", "target": "记住偏好" },
+  { "action": "wait", "text": "杭州 · 下午" }
+]

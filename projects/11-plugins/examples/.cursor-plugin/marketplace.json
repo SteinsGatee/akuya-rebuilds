@@ -1,0 +1,11 @@
+{
+  "name": "api-desk",
+  "owner": { "name": "Akuya" },
+  "plugins": [
+    {
+      "name": "contract-watch",
+      "source": "contract-watch",
+      "description": "用两份 JSON 样本评估接口字段变化"
+    }
+  ]
+}

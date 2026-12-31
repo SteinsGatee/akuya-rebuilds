@@ -1,0 +1,833 @@
+{
+  "updated": "2026-12-11T19:41:12.270Z",
+  "rows": [
+    {
+      "id": "kelvaroq",
+      "tier": "tracked",
+      "name": "Kelvaroq",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0.25
+      ],
+      "fps": 10,
+      "gpu": [
+        "NVIDIA"
+      ],
+      "date": "2026-11-26",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "victory-nvidia",
+      "tier": "tracked",
+      "name": "VIctory-NVIDIA",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0.8
+      ],
+      "fps": 20,
+      "gpu": [
+        "NVIDIA"
+      ],
+      "date": "2026-11-27",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "belobug",
+      "tier": "tracked",
+      "name": "Belobug",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0.8
+      ],
+      "fps": 22,
+      "gpu": [
+        "AMD"
+      ],
+      "date": "2026-11-27",
+      "status": null
+    },
+    {
+      "id": "dexnom",
+      "tier": "tracked",
+      "name": "DexNom",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0.5
+      ],
+      "fps": 3,
+      "gpu": [
+        "AMD"
+      ],
+      "date": "2026-11-25",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "zettrox",
+      "tier": "tracked",
+      "name": "ZETTROX",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0.1
+      ],
+      "fps": 2,
+      "gpu": [
+        "NVIDIA"
+      ],
+      "date": "2026-11-25",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "vitoriabr",
+      "tier": "tracked",
+      "name": "Uilian",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0.1
+      ],
+      "fps": 4,
+      "gpu": [
+        "NVIDIA"
+      ],
+      "date": "2026-11-25",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "avatarmanz",
+      "tier": "tracked",
+      "name": "AvatarManz",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0.5
+      ],
+      "fps": 16,
+      "gpu": [
+        "AMD"
+      ],
+      "date": "2026-11-27",
+      "status": null
+    },
+    {
+      "id": "notnozy",
+      "tier": "tracked",
+      "name": "NotNozy",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0.8
+      ],
+      "fps": 16,
+      "gpu": [
+        "AMD"
+      ],
+      "date": "2026-11-26",
+      "status": null
+    },
+    {
+      "id": "doomsday",
+      "tier": "tracked",
+      "name": "Doomsday",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0.8
+      ],
+      "fps": 4,
+      "gpu": [
+        "AMD",
+        "NVIDIA"
+      ],
+      "date": "2026-11-26",
+      "status": null
+    },
+    {
+      "id": "darkworldhm",
+      "tier": "tracked",
+      "name": "darkworldhm",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0.8
+      ],
+      "fps": 15,
+      "gpu": [
+        "NVIDIA"
+      ],
+      "date": "2026-11-26",
+      "status": null
+    },
+    {
+      "id": "suri",
+      "tier": "tracked",
+      "name": "suri",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0.8
+      ],
+      "fps": 3,
+      "gpu": [],
+      "date": "2026-11-26",
+      "status": null
+    },
+    {
+      "id": "omonkey",
+      "tier": "tracked",
+      "name": "omonkey",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fps": 5,
+      "gpu": [],
+      "date": "2026-11-24",
+      "status": null
+    },
+    {
+      "id": "cgbj",
+      "tier": "tracked",
+      "name": "CGBJ",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0.8
+      ],
+      "fps": 25,
+      "gpu": [],
+      "date": "2026-11-26",
+      "status": null
+    },
+    {
+      "id": "victory-gta6",
+      "tier": "tracked",
+      "name": "hyphennn",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fps": 3,
+      "gpu": [
+        "NVIDIA"
+      ],
+      "date": "2026-11-24",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "marvis",
+      "tier": "tracked",
+      "name": "VIctory",
+      "marks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "fps": 1,
+      "gpu": [
+        "AMD"
+      ],
+      "date": "2026-11-26",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "xbox-emulator",
+      "tier": "watchlist",
+      "name": "xbox-emulator",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-23",
+      "status": null
+    },
+    {
+      "id": "xcl",
+      "tier": "tracked",
+      "name": "XCL",
+      "marks": [
+        1,
+        1,
+        1,
+        0.5,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "AMD",
+        "NVIDIA"
+      ],
+      "date": "2026-11-24",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "scarlettx",
+      "tier": "watchlist",
+      "name": "ScarlettX",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-22",
+      "status": null
+    },
+    {
+      "id": "tuxbox",
+      "tier": "watchlist",
+      "name": "TuxBox",
+      "marks": [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "NVIDIA"
+      ],
+      "date": "2026-11-25",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "americas-recomp",
+      "tier": "tracked",
+      "name": "americas-recomp",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-23",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "leonida",
+      "tier": "tracked",
+      "name": "Leonida",
+      "marks": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-23",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "openscarlett",
+      "tier": "watchlist",
+      "name": "OpenScarlett",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "NVIDIA",
+        "Intel"
+      ],
+      "date": "2026-11-23",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "scarlett-layer",
+      "tier": "watchlist",
+      "name": "scarlett-layer",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "NVIDIA"
+      ],
+      "date": "2026-11-24",
+      "status": null
+    },
+    {
+      "id": "xbox2windows",
+      "tier": "watchlist",
+      "name": "Xbox2Windows",
+      "marks": [
+        1,
+        1,
+        0.5,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "NVIDIA",
+        "AMD",
+        "Intel"
+      ],
+      "date": "2026-11-24",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "anyxboxx",
+      "tier": "watchlist",
+      "name": "AnyXboxX",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "NVIDIA",
+        "AMD"
+      ],
+      "date": "2026-11-25",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "keylime",
+      "tier": "watchlist",
+      "name": "keylime",
+      "marks": [
+        1,
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-25",
+      "status": null
+    },
+    {
+      "id": "xvalkyrie",
+      "tier": "watchlist",
+      "name": "XValkyrie",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-25",
+      "status": null
+    },
+    {
+      "id": "gtavi-recomp",
+      "tier": "watchlist",
+      "name": "GTAVI-Recomp",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-21",
+      "status": null
+    },
+    {
+      "id": "anyxboxseries",
+      "tier": "watchlist",
+      "name": "AnyXboxSeries",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "NVIDIA"
+      ],
+      "date": "2026-11-22",
+      "status": null
+    },
+    {
+      "id": "scarab",
+      "tier": "watchlist",
+      "name": "SCARAB",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-23",
+      "status": null
+    },
+    {
+      "id": "anybox",
+      "tier": "watchlist",
+      "name": "AnyBox",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-23",
+      "status": null
+    },
+    {
+      "id": "percyscarlett",
+      "tier": "watchlist",
+      "name": "PercyScarlett",
+      "marks": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "NVIDIA"
+      ],
+      "date": "2026-11-24",
+      "status": null
+    },
+    {
+      "id": "grandtheftxbox",
+      "tier": "watchlist",
+      "name": "GrandTheftXbox",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-21",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "scarlett-windows-compat",
+      "tier": "watchlist",
+      "name": "Scarlett Windows Compat",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-22",
+      "status": null
+    },
+    {
+      "id": "dedsec",
+      "tier": "watchlist",
+      "name": "DedSec",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "NVIDIA"
+      ],
+      "date": "2026-11-23",
+      "status": null
+    },
+    {
+      "id": "xbgtasix",
+      "tier": "watchlist",
+      "name": "Xbgtasix",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-24",
+      "status": null
+    },
+    {
+      "id": "seriesx-emulator",
+      "tier": "watchlist",
+      "name": "SeriesX Emulator",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "AMD"
+      ],
+      "date": "2026-11-23",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "gta6-compat-layer",
+      "tier": "watchlist",
+      "name": "GTA6-COMPAT-LAYER (ScarlettCompat)",
+      "marks": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "AMD"
+      ],
+      "date": "2026-11-25",
+      "status": null
+    },
+    {
+      "id": "xlaunchvi",
+      "tier": "watchlist",
+      "name": "XlaunchVI",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "NVIDIA"
+      ],
+      "date": "2026-11-23",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "openscarlett-ce",
+      "tier": "watchlist",
+      "name": "OpenScarlett (Community Edition)",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "NVIDIA",
+        "Intel"
+      ],
+      "date": "2026-11-24",
+      "status": null
+    },
+    {
+      "id": "port-of-the-americas",
+      "tier": "watchlist",
+      "name": "Port of the Americas",
+      "marks": [
+        1,
+        1,
+        0.5,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "AMD"
+      ],
+      "date": "2026-11-25",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "five-star-recomp",
+      "tier": "watchlist",
+      "name": "Five Star Recomp",
+      "marks": [
+        1,
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-25",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "g6recomp",
+      "tier": "watchlist",
+      "name": "G6Recomp",
+      "marks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [],
+      "date": "2026-11-23",
+      "status": "仓库不可用"
+    },
+    {
+      "id": "gta6-boottest",
+      "tier": "watchlist",
+      "name": "GTA6-BootTest",
+      "marks": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "AMD"
+      ],
+      "date": "2026-11-24",
+      "status": null
+    },
+    {
+      "id": "palmetto",
+      "tier": "watchlist",
+      "name": "Palmetto",
+      "marks": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "fps": null,
+      "gpu": [
+        "NVIDIA"
+      ],
+      "date": "2026-11-25",
+      "status": "已归档"
+    }
+  ]
+}

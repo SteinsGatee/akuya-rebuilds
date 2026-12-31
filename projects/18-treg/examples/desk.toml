@@ -1,0 +1,46 @@
+port = 4180
+
+[providers.stockroom]
+base = "http://127.0.0.1:4181"
+token_env = "STOCKROOM_KEY"
+
+[providers.freight]
+base = "http://127.0.0.1:4182"
+
+[clients.buyer]
+token_env = "DESK_TOKEN"
+allow = ["check_stock", "quote_delivery"]
+daily_units = 40
+
+[clients.guest]
+token_env = "GUEST_TOKEN"
+allow = ["check_stock"]
+daily_units = 10
+
+[tools.check_stock]
+description = "按商品编码查询库存数量和单件重量"
+provider = "stockroom"
+method = "GET"
+path = "/stock"
+units = 1
+required = ["sku"]
+[tools.check_stock.fields.sku]
+type = "string"
+description = "例如 A-10"
+minLength = 1
+maxLength = 24
+
+[tools.quote_delivery]
+description = "按重量与配送方式估算运费，结果以分为单位"
+provider = "freight"
+method = "POST"
+path = "/quote"
+units = 3
+required = ["grams", "speed"]
+[tools.quote_delivery.fields.grams]
+type = "integer"
+minimum = 1
+maximum = 50000
+[tools.quote_delivery.fields.speed]
+type = "string"
+enum = ["regular", "express"]

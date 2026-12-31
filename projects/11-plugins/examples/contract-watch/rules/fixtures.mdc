@@ -1,0 +1,7 @@
+---
+description: 接口测试夹具保留结构与边界，移除身份信息
+globs: "**/fixtures/*.json"
+alwaysApply: false
+---
+
+新增接口样本时保留空数组、可空值和数值类型。用虚构值替换个人资料、账户标识和认证数据。
