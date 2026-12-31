@@ -181,7 +181,7 @@ function App() {
   return (
     <>
       <header>
-        <div className="brand">
+        <h1 className="brand">
           <svg width="43" height="35" viewBox="0 0 43 35" aria-hidden="true">
             <path
               d="M3 13 Q4 4 13 4H30Q39 4 40 13L43 26Q41 36 33 30L27 24H16L10 30Q1 36 0 26Z"
@@ -192,7 +192,7 @@ function App() {
             <circle cx="34" cy="12" r="2.7" fill="#172333" />
           </svg>
           小游坊 <span>LODE ARCADE</span>
-        </div>
+        </h1>
         <div className="files">
           <button className="panel-open" disabled={busy} onClick={() => show(true)}>
             项目工坊

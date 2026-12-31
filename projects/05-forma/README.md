@@ -12,7 +12,7 @@
 
 ![零件工作台](examples/workbench.png)
 
-[手机预览](examples/small.png) · 拖动旋转，双指或滚轮缩放。聚焦模型后用方向键、加减键和 Home 调整视角。右上角可导出 STL、OBJ、原配方或当前视角的 PNG。浏览器版使用与 Rust 命令行相同的分层建模内核。只支持 JSON 表达的拉伸和布尔步骤，任意曲面和 STEP 请使用下方本机工作流。
+[手机预览](examples/small.png) · 拖动旋转，双指或滚轮缩放。聚焦模型后用方向键、加减键和 Home 调整视角。右上角可导出 STL、OBJ、GLB、3MF、原配方或当前视角的 PNG。GLB 保留所选材质色，坐标以米为单位，Y 向上。3MF 写入基础颜色和毫米尺寸，Z 向上。浏览器版使用与 Rust 命令行相同的分层建模内核。只支持 JSON 表达的拉伸和布尔步骤，任意曲面和 STEP 请使用下方本机工作流。
 
 源码开发需要 Node.js 24、Rust 稳定版。进入本目录执行以下命令。
 
@@ -22,7 +22,7 @@ npm ci
 npm run dev
 ```
 
-`cargo build --locked && npm run build && npm test` 会比较两个平台导出的 STL、OBJ 内容，测试 PNG 渲染，再用本机 Chrome 验证四种屏幕宽度。库入口为 [web/kernel.mjs](web/kernel.mjs) 的 `createKernel(wasmBytes)`。传入浏览器或 Node 读到的 WASM 字节后，用 `core.build(recipe, "stl")` 获得字节数组。界面使用 Three.js、GSAP、Lenis 和按 [React Bits CountUp](https://reactbits.dev/text-animations/count-up) 交互改写的数字显示，附[组件许可](web/LICENSE.react-bits.txt)。
+`cargo build --locked && npm run build && npm test` 会比较两个平台导出的 STL、OBJ 内容，测试 PNG 渲染，再用本机 Chrome 验证四种屏幕宽度。库入口为 [web/kernel.mjs](web/kernel.mjs) 的 `createKernel(wasmBytes)`。传入浏览器或 Node 读到的 WASM 字节后，用 `core.build(recipe, "stl")` 获得字节数组。用 `core.build(recipe, "glb", "#d18c27")` 或 `core.build(recipe, "3mf", "#d18c27")` 导出上色模型。两份样件都检查拓扑与颜色，法兰用独立阅读器回读后为 76 × 52 × 17 mm。界面使用 Three.js、GSAP、Lenis 和按 [React Bits CountUp](https://reactbits.dev/text-animations/count-up) 交互改写的数字显示，附[组件许可](web/LICENSE.react-bits.txt)。
 
 ## 先做一辆探测车
 

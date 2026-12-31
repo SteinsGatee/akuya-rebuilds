@@ -18,9 +18,18 @@ extern AK_ASM uint64_t dot4pair(const uint8_t *, const int8_t *);
 extern AK_ASM void axpy(float *, const float *, unsigned, float);
 #else
 static float dot32(const float *x, const float *weights, unsigned n) {
-    float sum = 0;
-    for (unsigned i = 0; i < n; i++) sum += x[i] * weights[i];
-    return sum;
+    /* Match the four SSE2 lanes, scalar tail and horizontal_sum in kernels.asm.
+       Changing this order can move later activations across quantization bins. */
+    float a = 0, b = 0, c = 0, d = 0;
+    unsigned i = 0;
+    for (; i + 3 < n; i += 4) {
+        a += x[i] * weights[i];
+        b += x[i+1] * weights[i+1];
+        c += x[i+2] * weights[i+2];
+        d += x[i+3] * weights[i+3];
+    }
+    for (; i < n; i++) a += x[i] * weights[i];
+    return (a + c) + (b + d);
 }
 
 static int dot8(const int8_t *weights, const int8_t *x) {

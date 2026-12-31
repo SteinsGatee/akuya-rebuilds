@@ -33,7 +33,7 @@ input:not([type='range']) {
   background: #fffdf8;
   border: 1px solid var(--hair);
   border-radius: 9px;
-  min-height: 38px;
+  min-height: 40px;
   padding: 7px 13px;
 }
 button {
@@ -90,7 +90,7 @@ header {
   font-weight: 600;
   letter-spacing: 0.12em;
   font-size: 12px;
-  color: #877a6e;
+  color: #716358;
 }
 .actions {
   gap: 9px;
@@ -215,7 +215,7 @@ label input[type='color'] {
   font:
     13px ui-monospace,
     monospace;
-  color: #7c6f64;
+  color: #716358;
 }
 .takes code {
   text-align: right;
@@ -285,7 +285,7 @@ label input[type='color'] {
     gap: 11px;
   }
   .brand span {
-    font-size: 11px;
+    font-size: 12px;
   }
   .movie {
     position: static;
@@ -479,7 +479,7 @@ label input[type='color'] {
   }
   .templates button {
     padding: 4px 8px;
-    min-height: 33px;
+    min-height: 42px;
     font-size: 13px;
   }
   .templates b {
@@ -490,7 +490,7 @@ label input[type='color'] {
   }
   .actions button {
     padding: 6px;
-    font-size: 12px;
+    font-size: 13px;
   }
   .director .two {
     gap: 7px;
@@ -531,6 +531,6 @@ label input[type='color'] {
   }
   .actions button {
     padding: 5px 2px;
-    min-height: 37px;
+    min-height: 42px;
   }
 }

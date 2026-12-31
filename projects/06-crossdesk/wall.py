@@ -9,6 +9,8 @@ from pathlib import Path
 from aiohttp import WSMsgType, web
 from PIL import Image
 
+from delivery import Delivery
+
 DIST = Path(__file__).resolve().parent / "dist"
 
 
@@ -27,6 +29,9 @@ class Wall:
         self.token = secrets.token_urlsafe(16)
         self.done = asyncio.Event()
         self.focus = None
+        self.visible = set(range(len(desks)))
+        self.delivery = None
+        self.serial = 0
 
     def devices(self):
         return [
@@ -37,10 +42,28 @@ class Wall:
                 name=d.url,
                 paused=d.info["paused"],
                 closed=d.closed,
-                control=self.enabled and d.info["control"] and not d.closed,
+                control=self.enabled
+                and d.info["control"]
+                and not d.closed
+                and not d.info["paused"],
+                inbox=d.available_inbox,
             )
             for i, d in enumerate(self.desks)
         ]
+
+    async def apply_visibility(self):
+        for i, desk in enumerate(self.desks):
+            if desk.closed:
+                continue
+            mode = (
+                "focused"
+                if i == self.focus
+                else "overview"
+                if self.focus is None and i in self.visible
+                else "hidden"
+            )
+            with contextlib.suppress(ConnectionError):
+                await desk.ws.send_json({"kind": "wall-view", "mode": mode})
 
     async def stream(self, ws):
         previous = None
@@ -52,6 +75,8 @@ class Wall:
                     previous = views
                 for i, desk in enumerate(self.desks):
                     if not desk.frame or desk.closed or desk.info["paused"]:
+                        continue
+                    if self.focus is None and i not in self.visible:
                         continue
                     if self.focus is not None and i != self.focus:
                         continue
@@ -67,7 +92,7 @@ class Wall:
     async def handle(self, request):
         if request.headers.get("Origin") != "http://" + request.host:
             raise web.HTTPForbidden()
-        ws = web.WebSocketResponse(compress=False, max_msg_size=2048, heartbeat=15)
+        ws = web.WebSocketResponse(compress=False, max_msg_size=128 * 1024, heartbeat=15)
         await ws.prepare(request)
         try:
             code = await ws.receive_str(timeout=20)
@@ -81,13 +106,46 @@ class Wall:
         writer = asyncio.create_task(self.stream(ws))
         try:
             async for msg in ws:
-                if msg.type != WSMsgType.TEXT:
-                    continue
                 try:
+                    if msg.type == WSMsgType.BINARY:
+                        if self.delivery and int.from_bytes(msg.data[:4], "big") == self.serial:
+                            await self.delivery.collect(msg.data[4:])
+                        continue
+                    if msg.type != WSMsgType.TEXT:
+                        continue
                     data = msg.json()
                     kind = data["kind"]
+                    if kind in ("visible", "deliver"):
+                        indices = data["desks"]
+                        if not isinstance(indices, list) or not all(
+                            type(i) is int and 0 <= i < len(self.desks) for i in indices
+                        ):
+                            raise ValueError("选择的设备无效")
+                        if kind == "visible":
+                            self.visible = set(indices)
+                            await self.apply_visibility()
+                            continue
+                        if not indices:
+                            raise ValueError("请勾选收件主机")
+                        if self.delivery and not self.delivery.finished:
+                            raise ValueError("请先处理上一批文件")
+                        self.serial += 1
+                        self.delivery = Delivery(
+                            self.serial, data["files"], {i: self.desks[i] for i in indices}, ws
+                        )
+                        await self.delivery.collect()
+                        continue
+                    if kind == "cancel" and self.delivery:
+                        if data.get("id") == self.serial:
+                            if self.delivery.tasks:
+                                await self.delivery.cancel(data["desk"])
+                            else:
+                                await self.delivery.close()
+                                await ws.send_json({"state": "withdrawn"})
+                        continue
                     if kind == "overview":
                         self.focus = None
+                        await self.apply_visibility()
                         continue
                     index = data["desk"]
                     if type(index) is not int or not 0 <= index < len(self.desks):
@@ -95,6 +153,7 @@ class Wall:
                     desk = self.desks[index]
                     if kind == "focus":
                         self.focus = index
+                        await self.apply_visibility()
                     if kind == "screen":
                         await desk.select(data["screen"])
                     if kind == "click" and self.enabled and self.focus == index:
@@ -102,6 +161,8 @@ class Wall:
                 except (KeyError, TypeError, ValueError, TimeoutError, ConnectionError) as exc:
                     await ws.send_json({"state": "error", "text": str(exc)})
         finally:
+            if self.delivery:
+                await self.delivery.close()
             writer.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await writer

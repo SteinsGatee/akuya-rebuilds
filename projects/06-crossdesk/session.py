@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import os
 import sys
 import threading
 import time
@@ -9,18 +10,21 @@ from io import BytesIO
 
 from aiohttp import WSMsgType
 
+from delivery import CHUNK, Inbox
 from desktop import Controls, Desktop, Practice
 from exchange import Exchange
 from media import Link
 
 
 class Session:
-    def __init__(self, room, ws):
+    def __init__(self, room, ws, *, gallery=False):
         self.ws = ws
         self.room = room
         self.desk = Practice() if room.demo else Desktop(room.control, room.monitors)
         self.controls = Controls(self.desk)
-        self.files = Exchange(room.folder) if room.folder else None
+        self.wall_mode = "overview" if gallery else None
+        self.files = Exchange(room.folder) if room.folder and not gallery else None
+        self.inbox = Inbox(room.inbox, ws) if gallery and room.demo and room.inbox else None
         self.fps = 10
         self.quality = 78
         self.control = room.control
@@ -44,11 +48,15 @@ class Session:
                 files=self.files.token if self.files and not self.paused else None,
                 clipboard=self.room.clipboard and not self.paused,
                 audio=bool(self.room.monitor),
+                inbox=bool(self.inbox) and not self.paused,
             )
         )
 
     async def local(self, cmd):
         if self.ws.closed:
+            return
+        if self.inbox and cmd.startswith(("y ", "n ")):
+            await self.inbox.answer(cmd)
             return
         if cmd == "q":
             await self.ws.close(code=1000, message=b"host ended session")
@@ -58,6 +66,8 @@ class Session:
             self.paused = not self.paused
             if self.files:
                 self.files.paused = self.paused
+            if self.inbox and self.paused:
+                await self.inbox.stop("cancelled", "主机已暂停")
         elif cmd == "v":
             self.controls.reset()
             self.control = False
@@ -71,7 +81,7 @@ class Session:
         )
 
     def local_panel(self):
-        if self.room.demo or not sys.stdin.isatty():
+        if not self.inbox and (self.room.demo or not sys.stdin.isatty()):
             return
         loop = asyncio.get_running_loop()
 
@@ -80,13 +90,22 @@ class Session:
                 "本机控制   p 暂停或继续   v 收回控制   c 恢复已授权控制   q 断开。输入后按回车。",
                 flush=True,
             )
-            for line in sys.stdin:
-                cmd = line.strip().lower()
-                if self.ws.closed or loop.is_closed():
+            pending = b""
+            while not self.ws.closed and not loop.is_closed():
+                chunk = os.read(sys.stdin.fileno(), 256)
+                if not chunk:
+                    if self.inbox and not self.ws.closed and not loop.is_closed():
+                        asyncio.run_coroutine_threadsafe(self.local("q"), loop)
                     return
-                asyncio.run_coroutine_threadsafe(self.local(cmd), loop)
-                if cmd == "q":
-                    return
+                lines = (pending + chunk).split(b"\n")
+                pending = lines.pop()
+                for line in lines:
+                    cmd = line.decode(errors="replace").strip().lower()
+                    if self.ws.closed or loop.is_closed():
+                        return
+                    asyncio.run_coroutine_threadsafe(self.local(cmd), loop)
+                    if cmd == "q":
+                        return
 
         threading.Thread(target=console, daemon=True).start()
 
@@ -94,9 +113,11 @@ class Session:
         try:
             while not self.ws.closed:
                 now = time.monotonic()
-                if not self.paused and not self.link:
-                    await self.ws.send_bytes(self.desk.frame(self.quality))
-                await asyncio.sleep(max(0.002, 1 / self.fps - (time.monotonic() - now)))
+                small = self.wall_mode == "overview"
+                if not self.paused and not self.link and self.wall_mode != "hidden":
+                    await self.ws.send_bytes(self.desk.frame(50 if small else self.quality))
+                fps = 3 if small else self.fps
+                await asyncio.sleep(max(0.002, 1 / fps - (time.monotonic() - now)))
         except ConnectionResetError:
             return
         except Exception:
@@ -116,6 +137,28 @@ class Session:
         if kind == "jpeg":
             await self.stop_video()
             await self.ws.send_json({"state": "jpeg"})
+            return
+        if kind == "wall-view" and self.wall_mode is not None:
+            if msg.get("mode") in ("hidden", "overview", "focused"):
+                self.wall_mode = msg["mode"]
+            return
+        if kind == "delivery-offer":
+            if not self.inbox or self.paused:
+                await self.ws.send_json(
+                    {
+                        "state": "delivery",
+                        "id": msg.get("id"),
+                        "phase": "failed",
+                        "received": 0,
+                        "text": "主机未开放练习收件",
+                    }
+                )
+            else:
+                await self.inbox.offer(msg["id"], msg["files"])
+            return
+        if kind == "delivery-cancel" and self.inbox:
+            if msg.get("id") == self.inbox.serial:
+                await self.inbox.stop("cancelled", "操作者撤回本批文件")
             return
         if self.paused:
             return
@@ -190,6 +233,13 @@ class Session:
             self.local_panel()
             frames = asyncio.create_task(self.images())
             async for msg in self.ws:
+                if msg.type == WSMsgType.BINARY and self.inbox and not self.paused:
+                    if (
+                        4 < len(msg.data) <= CHUNK + 4
+                        and int.from_bytes(msg.data[:4], "big") == self.inbox.serial
+                    ):
+                        await self.inbox.advance(msg.data[4:])
+                    continue
                 if msg.type != WSMsgType.TEXT:
                     continue
                 try:
@@ -199,6 +249,8 @@ class Session:
                 except (ValueError, KeyError, TypeError) as exc:
                     await self.ws.send_json({"state": "error", "text": str(exc)})
         finally:
+            if self.inbox:
+                self.inbox.clear()
             if self.files:
                 self.files.token = ""
             if frames:

@@ -7,9 +7,11 @@ Only local paths, user-provided bytes, inline image data and PIL objects are rea
 
 import base64
 import io
+import json
 import math
 from dataclasses import dataclass
 from os import PathLike
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageOps
@@ -166,6 +168,14 @@ def _pool(features, grid):
 
 
 class Vision41:
+    @classmethod
+    def from_checkpoint(cls, directory):
+        """Only the vision, aligner and image boundary tensors need to be on disk."""
+        from flash_weights import Shards
+
+        config = json.loads((Path(directory) / "config.json").read_text())
+        return cls(config, Shards(directory, required=weight_shapes(config)))
+
     def __init__(self, config, weights):
         vision = config.get("vision_config")
         if not vision or vision.get("num_hidden_layers", 0) < 1:
@@ -344,3 +354,30 @@ class Vision41:
             result.extend([self.image_token_id] * grid.tokens)
             positions.update(enumerate(span, start=start))
         return result, positions
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Encode a local image as V4.1 language vectors, including row delimiters"
+    )
+    parser.add_argument("checkpoint", type=Path)
+    parser.add_argument("image", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    model = Vision41.from_checkpoint(args.checkpoint)
+    features = model.encode(args.image)
+    if not np.isfinite(features).all():
+        raise ValueError("Nonfinite image vectors")
+    with args.output.open("xb") as out:
+        np.save(out, features, allow_pickle=False)
+    print(
+        json.dumps(
+            {
+                "image_tokens": features.shape[0],
+                "width": features.shape[1],
+                "dtype": str(features.dtype),
+            }
+        )
+    )

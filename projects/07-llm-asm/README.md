@@ -55,13 +55,15 @@ llama-server -m model.gguf -ngl 0 -np 1 -c 512 --host 127.0.0.1 --port 8081 \
 python3 verify_qwen.py model.gguf --port 8081
 ```
 
-[对照脚本](verify_qwen.py) 先检查四条固定的英文、中文、代码和算术输入的分词。然后每步都把参考端的词追加到两边的上下文，再比较下一词首选、前五名和参考词的对数概率。这样一次分歧不会改变后续输入。以下是 Apple M3 Pro 上的 x86-64 汇编版本与 llama.cpp b13852 的实测。每份模型都使用 4 组输入，每组 16 步。
+[对照脚本](verify_qwen.py) 先检查四条固定的英文、中文、代码和算术输入的分词。然后每步都把参考端的词追加到两边的上下文，再比较下一词首选、前五名和参考词的对数概率。这样一次分歧不会改变后续输入。以下是在 Apple M3 Pro 上与 llama.cpp b13852 的实测。每份模型都使用 4 组输入，每组 16 步。
 
 | llama.cpp 的 CPU 设置 | 首选相同 | 本实现首选落在参考前五 | 平均绝对对数概率差 |
 | --- | ---: | ---: | ---: |
-| DeepSeek-R1-Distill-Qwen-1.5B Q4_K_M，单词元预填，不重排权重 | 64/64 | 64/64 | 0.0319 |
-| 同一份 1.5B 权重，默认批量预填和重排权重 | 62/64 | 64/64 | 0.0350 |
-| [Qwen3-0.6B Q8_0](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/tree/23749fefcc72300e3a2ad315e1317431b06b590a)，单词元预填，不重排权重 | 63/64 | 64/64 | 0.0186 |
+| DeepSeek-R1-Distill-Qwen-1.5B Q4_K_M，单词元预填，不重排权重 | 62/64 | 64/64 | 0.0282 |
+| 同一份 1.5B 权重，默认批量预填和重排权重 | 62/64 | 64/64 | 0.0271 |
+| 上版实测 [Qwen3-0.6B Q8_0](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/tree/23749fefcc72300e3a2ad315e1317431b06b590a)，单词元预填，不重排权重 | 63/64 | 64/64 | 0.0186 |
+
+这次复测了 1.5B 模型，原生 ARM64 C 和 Rosetta 下的 x86-64 汇编得到相同统计。调整前，不重排权重的首选一致数为 64/64，平均绝对对数概率差为 0.0319。调整后，英文和算术各有一步首选不同，平均分差缩小。0.6B 一行为调整前 x86-64 汇编版的记录。
 
 ## 把 GGUF 交给裸机运行
 
@@ -112,7 +114,12 @@ qemu-system-x86_64 -accel tcg -cpu max -m 96 -display none -nic none \
   -device isa-debug-exit,iobase=0xf4,iosize=1 -no-reboot
 ```
 
-也能把模型参数换成自己的 GGUF，例如 `python3 bare.py model.gguf "The capital of France is" -n 1 --verify`。大模型由 QEMU 软件仿真，宜先生成一个词。硬件浮点与模拟浮点有细微分数差别，接近并列的候选可能交换位置。
+也能把模型参数换成自己的 GGUF。下面两次冷启动使用相同的输入和 8 个词元的上限。
+
+```sh
+python3 bare.py model.gguf "The capital of France is" -n 8 --verify
+python3 bare.py model.gguf "The capital of France is" -n 8 --verify --uefi
+```
 
 ### 冷启动实测
 
@@ -120,14 +127,36 @@ qemu-system-x86_64 -accel tcg -cpu max -m 96 -display none -nic none \
 
 | 引导 | GGUF | 输入 | 客体续写 | 与桌面一致的词号 | 最高分最大绝对差 |
 | --- | --- | --- | --- | ---: | ---: |
-| Multiboot | 自训 Qwen2，Q4_K 与 Q6_K | `sea` | `shell` | 6/6 | 0.00000239 |
+| Multiboot | 自训 Qwen2，Q4_K 与 Q6_K | `sea` | `shell` | 6/6 | 0 |
 | Multiboot | 自训 Qwen3，Q8_0 | `rain` | `bow` | 4/4 | 0 |
-| UEFI | 自训 Qwen2，Q4_K 与 Q6_K | `moon` | `light` | 6/6 | 0.00000095 |
-| UEFI | 自训 Qwen3，Q8_0 | 春 | 天 | 4/4 | 0.00000048 |
-| Multiboot | 1.5B，28 层 | `The capital of France is` | ` Paris` | 1/1，ID 12095 | 0.133833 |
-| UEFI | 1.5B，28 层 | `The capital of France is` | ` Paris` | 1/1，ID 12095 | 0.133833 |
+| UEFI | 自训 Qwen2，Q4_K 与 Q6_K | `moon` | `light` | 6/6 | 0 |
+| UEFI | 自训 Qwen3，Q8_0 | 春 | 天 | 4/4 | 0 |
+| Multiboot | 1.5B，28 层 | `The capital of France is` | ` Paris, the capital of Italy is Rome` | 8/8 | 0 |
+| UEFI | 1.5B，28 层 | `The capital of France is` | ` Paris, the capital of Italy is Rome` | 8/8 | 0 |
 
-最后两行只测首词，主机传入 6 个词号。两条引导路径都解析出宽度 1,536 和词表 151,936，最高分的 FP32 位表示均为 `413be1be`。包含启动、推理和桌面核验，Multiboot 单次实测约 40 秒，UEFI 约 37 秒。模拟器在主机上的最大常驻内存分别约 2.01 和 2.03 GiB。仓库自动测试使用本地生成的小模型，大模型由使用者自行提供。
+1.5B 模型接收 6 个输入词元，连续生成 `12095, 11, 279, 6722, 315, 15344, 374, 21718`，达到 8 个词元的上限时停止。Multiboot 用了 72.2 秒 CPU 时间，峰值常驻内存 2.14 GiB。UEFI 用了 70.2 秒 CPU 时间，峰值 2.20 GiB。计时取 `/usr/bin/time -l` 的用户态和系统态之和，包含引导、推理和桌面核验，排除主机休眠。仓库自动测试使用本地生成的小模型，大模型由使用者自行提供。
+
+这条输入的第 6 步，` Italy` 和 ` Germany` 只差约 0.028 分。桌面端现按 SSE2 的四路顺序累加浮点点积，关闭浮点重排与乘加融合，并在指数运算后才舍入到 FP32。[算子测试](test_kernels.c) 也检查了末尾不足四个数时的处理。
+
+#### 核对缓存与结束条件
+
+桌面端第一次提交 6 个词元，之后 7 步每次只提交 1 个。用 ARM64 C 和 x86-64 汇编分别运行，再用空缓存逐步重算完整前缀。8 步 × 151,936 个候选的分数全部逐项相同。裸机只输出每步首选的词号和分数。
+
+另一次 Multiboot 冷启动用 QEMU 跟踪 [`forward`](decoder.h) 入口的词号和位置。客体按顺序处理位置 0 到 12，每个位置只算一次，共 13 次。若每步重算整个前缀，需要计算 6 + 7 + … + 13 = 76 次。第 8 个输出词元已经达到生成上限，无需送回模型。
+
+再用同一份模型提问 `Capital of France?`，给出回答开头 `The capital of`，仍允许最多生成 8 个词元。Multiboot 和 UEFI 都在第 5 个词元遇到首个结束符时停止，完整结果为 `9625, 374, 12095, 13, 151643`。两次与桌面核对均为 5/5，最高分最大绝对差均为 0。输出文本是 ` France is Paris.`，不包含结束符。
+
+```python
+from pathlib import Path
+from bare import GGUF, Tokenizer, boot, compare
+
+model = GGUF(Path("model.gguf"))
+tok = Tokenizer(model.meta)
+ids = tok.prompt("Capital of France?", True) + tok.encode("The capital of")
+for uefi in (False, True):
+    out = boot(model, ids, 8, uefi=uefi)
+    print(out.ids, out.text.decode(), compare(model, ids, 8, out))
+```
 
 ## 自训一个能从 BIOS 启动的模型
 
@@ -194,7 +223,7 @@ python3 emulate.py maple
 | 汇编计算和并行推理 | SSE2 整数点积、向量更新，线程池分行、按需重用前缀 | x86 汇编与原生 C 均执行真实 1.5B 权重 | C/Python 参与调度与分词，未做到全流程纯汇编 |
 | 训练 | 自训微型 Transformer，新增真实模型监督分类头 | 有限差分核对梯度，检查训练与保存后重载 | 分类训练冻结主模型，未实现大模型全量训练 |
 | 本地流式 API | 文本、多轮消息、同步和 SSE 响应 | 本机 HTTP 验证流式/非流式一致、超长请求拒绝 | 单会话串行执行，未实现连续批处理或跨会话分页 |
-| 裸机 CPU 推理 | Multiboot 与 UEFI 两种入口，独立解析 GGUF，复用桌面量化算子与 KV 缓存 | 两份小模型冷启动、中文续写、换权重、异常模块与真实 1.5B 首词 | 单核贪心解码，输入分词在主机完成，未实现裸机并发或完整对话界面 |
+| 裸机 CPU 推理 | Multiboot 与 UEFI 两种入口，独立解析 GGUF，复用桌面量化算子与 KV 缓存 | 两份小模型冷启动、中文续写、换权重、异常模块，真实 1.5B 连续生成 8 个词元及首个结束符提前停止 | 单核贪心解码，输入分词在主机完成，未实现裸机并发或完整对话界面 |
 | 引导、显卡与应用运行 | 另有 BIOS 键盘输入、64 位 CPU 推理、VGA 输出 | QEMU 两次 BIOS 冷启动，验证超时与按键 | UEFI 路径使用 QEMU 专用输入，未实现 SM86/SM89 GPU、裸机网络和应用热更新 |
 
 启动相关接口参考 [QEMU Multiboot 加载器](https://github.com/qemu/qemu/blob/master/hw/i386/multiboot.c)、[QEMU 固件配置设备](https://www.qemu.org/docs/master/specs/fw_cfg.html) 和 [EDK II 的 UEFI 服务表](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Uefi/UefiSpec.h)。容器和量化布局参考 [GGUF 规范](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md) 与 [GGML 块定义](https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-common.h)。

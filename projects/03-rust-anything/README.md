@@ -2,6 +2,29 @@
 
 把有类型标注的 Python 业务模块编译成 Rust 动态库，让现有调用方逐个切换，发现差异可以切回。另有十二种语言的整数函数移植和任意命令行程序的回放。灵感来自 [Rust Anything](https://github.com/erkamyaman/rust-anything)。本项目的解析器、代码生成和回放均为独立实现。
 
+## 直接验收两套标准库
+
+需要 CPython 3.11+、Go、Rust stable 和 Cargo。首次构建下载锁定的 Rust 依赖。在本目录执行以下命令。
+
+```sh
+python3 ferry.py record examples/stdlib/contracts.toml
+python3 ferry.py gate examples/stdlib/contracts.toml
+python3 ferry.py report examples/stdlib/contracts.toml
+```
+
+| 实际调用的原库 | 录制样本 | 追加样本 | 本轮通过 | 比较方式 |
+| --- | ---: | ---: | ---: | --- |
+| [CPython colorsys](https://docs.python.org/3.12/library/colorsys.html) 的 6 个函数 | 8,010 | 1,542 | 9,552 | 逐个分量绝对误差不超过 1e-12，实测最大约 2.83e-14 |
+| [Go path](https://pkg.go.dev/path) 的 8 个函数 | 13,243 | 2,056 | 15,299 | 字符串、布尔值、分割结果和模式错误逐项精确相同 |
+
+[颜色转换](examples/stdlib/colors.rs)和[斜杠路径处理](examples/stdlib/paths.rs)是独立手写的 Rust 候选。Ferry 组装现有 C ABI、编译动态库并对照结果。[Python 入口](examples/stdlib/colors.py)和[Go 入口](examples/stdlib/paths.go)直接调用本机标准库，仓库不附带标准库源码或录好的答案。
+
+- [样本生成器](examples/stdlib/samples.py) 覆盖灰阶、色相边界及相邻浮点数、有正负色度的 YIQ、根路径、连续分隔符、中文、多字节字符、转义和非法模式。每个函数另有 257 条固定种子的独立输入。Go 的 `Match("*??", "京")` 是回归样例之一。星号尝试按字节移动，后面的问号从当前偏移解码，按完整字符切分会得到不同结果。
+- `record` 将真实调用结果放在 `examples/stdlib/.ferry/<名称>/baseline.json`。`check` 只重放已录制输入，`drift` 检查原库是否变化。`gate` 重新运行原库并验证追加输入。加 `--only path` 或 `--only colorsys` 可以只跑一套。
+- `report` 显示逐函数计数和首条差异。所有差异放在同目录的 `last.json`，包含输入、预期、实际及出错字段路径。缺行、乱序、重复样本或未覆盖声明的函数都会使检查失败。`python3 -m unittest -v test_contracts` 还会在临时副本中故意改坏颜色系数，检查能否定位偏差并在还原后再次通过。
+
+[合约示例](examples/stdlib/contracts.toml) 可改成其他可信项目的命令。samples 和 probes 每行输出 `{"function":"函数名","args":[]}`。Ferry 给每行增加从 0 开始的 `i`，通过标准输入交给 reference。原程序按原序逐行返回 `{"i":0,"value":结果}`。candidate 提供 Rust 的 `call(name, args)`。这套验证覆盖上述输入域，不代表其他数值范围、非 UTF-8 字节路径或整个应用均等价。
+
 ## 先切换一家小店的结账模块
 
 准备 Python 3.11+ 和带 Cargo、rustfmt 的 Rust stable。首次编译会下载 [锁定的依赖](bridge/Cargo.lock)。下面的命令只改动新复制的练习目录。请只对可信代码运行，录制和比较会真实执行它。

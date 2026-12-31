@@ -347,7 +347,10 @@ function App() {
   async function save() {
     if (format === 'json') download(name + '.json', pretty(recipe), 'application/json')
     else if (format === 'png') download(name + '.png', await stage.current.png())
-    else download(name + '.' + format, kernel.build(recipe, format), 'application/octet-stream')
+    else {
+      const types = { glb: 'model/gltf-binary', '3mf': 'model/3mf', stl: 'model/stl', obj: 'model/obj' }
+      download(name + '.' + format, kernel.build(recipe, format, palette[color]), types[format])
+    }
   }
   const report = data?.report
   return (
@@ -387,7 +390,7 @@ function App() {
             }}
           />
           <select aria-label="文件格式" value={format} onChange={(e) => setFormat(e.target.value)}>
-            {['stl', 'obj', 'json', 'png'].map((key) => (
+            {['stl', 'obj', 'glb', '3mf', 'json', 'png'].map((key) => (
               <option key={key} value={key}>
                 {key.toUpperCase()}
               </option>

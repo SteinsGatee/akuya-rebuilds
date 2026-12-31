@@ -19,7 +19,6 @@ extern AK_ASM float ak_exp(float), ak_round(float), ak_sqrt(float);
 #define sin ak_sin
 #define cos ak_cos
 #define pow ak_pow
-#define expf ak_exp
 #define nearbyintf ak_round
 #define sqrtf ak_sqrt
 static inline float fmaxf(float a,float b) { return a>b ? a : b; }

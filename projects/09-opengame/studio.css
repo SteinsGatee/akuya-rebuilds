@@ -58,6 +58,7 @@ button:active:not(:disabled) {
   outline: 3px solid #ffd984;
   outline-offset: 3px;
 }
+h1,
 h2,
 p {
   margin: 0;
@@ -620,7 +621,8 @@ output {
   }
   .files button {
     padding-inline: 7px;
-    font-size: 12px;
+    min-height: 42px;
+    font-size: 13px;
   }
   .workshop {
     padding: 15px;
@@ -629,6 +631,7 @@ output {
     gap: 6px;
   }
   .choices button {
+    min-height: 42px;
     font-size: 13px;
     padding: 5px 8px;
   }

@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 from safetensors.numpy import save_file
 
 from fixture41 import tiny_vision
@@ -285,6 +285,15 @@ class VisionChecks(unittest.TestCase):
             mapping = {k: "text.safetensors" for k in original}
             mapping.update({k: "images.safetensors" for k in set(self.weights) | set(markers)})
             (root / "model.safetensors.index.json").write_text(json.dumps({"weight_map": mapping}))
+            # The encoder also runs on a machine with no language shard on disk.
+            (root / "text.safetensors").rename(root / "absent")
+            standalone = Vision41.from_checkpoint(root)
+            np.testing.assert_array_equal(
+                standalone.encode(picture()), self.vision.encode(picture())
+            )
+            with self.assertRaises(ValueError):
+                Shards(root)
+            (root / "absent").rename(root / "text.safetensors")
             loaded = Shards(root)
             np.testing.assert_array_equal(
                 Vision41(config, loaded).encode(picture()), self.vision.encode(picture())
@@ -325,10 +334,116 @@ def check_layout(config, first, index):
     return {"indexed": len(shapes), "verified_shapes": len(set(entries).intersection(shapes))}
 
 
+def torch_reference(model, v, img):
+    """Independent PyTorch forward pass on the same decoded weights, with bounded layer memory."""
+    import torch
+    import torch.nn.functional as fn
+
+    g, patches = model.preprocess(img)
+    p, r = g.patch, g.stride
+    resized = (
+        img.resize(g.size, Image.Resampling.BICUBIC)
+        if g.stretch
+        else ImageOps.pad(img, g.size, method=Image.Resampling.BICUBIC, color=(127, 127, 127))
+    )
+    pixels = torch.tensor(np.asarray(resized)).permute(2, 0, 1).float()
+    raw = ((pixels / 255 - 0.5) * 2).bfloat16().float()
+    sequence = fn.unfold(raw.unsqueeze(0), kernel_size=p, stride=p)[0].T
+    torch.testing.assert_close(
+        sequence, torch.from_numpy(patches.reshape(len(patches), -1)), rtol=0, atol=0
+    )
+
+    def param(name):
+        return torch.from_numpy(model.weights[name])
+
+    def linear(x, name):
+        bias = name + ".bias"
+        return fn.linear(x, param(name + ".weight"), param(bias) if bias in model.weights else None)
+
+    def norm(x, name):
+        return fn.rms_norm(x, (v["hidden_size"],), param(name + ".weight"), eps=1e-6)
+
+    d = v["hidden_size"]
+    heads = v["num_attention_heads"]
+    dh = d // heads
+    half = dh // 2
+    angles = []
+    for i in range(g.height * g.width):
+        vertical, horizontal = divmod(i, g.width)
+        angles.append(
+            [
+                pos / v["rope_theta"] ** (4 * k / dh)
+                for pos in (vertical, horizontal)
+                for k in range(dh // 4)
+            ]
+        )
+    angle = torch.tensor(angles, dtype=torch.float32)
+    rotations = torch.polar(torch.ones_like(angle), angle).unsqueeze(0)
+
+    def rotated(t):
+        z = torch.complex(t[:, :, :half], t[:, :, half:]) * rotations
+        return torch.cat((z.real, z.imag), dim=-1)
+
+    x = linear(sequence, "vision.patch_embed.proj")
+    for layer in range(v["num_hidden_layers"]):
+        key = f"vision.blocks.{layer}."
+        y = linear(norm(x, key + "norm1"), key + "attn.wqkv")
+        q, k, values = y.view(-1, 3, heads, dh).permute(1, 2, 0, 3)
+        attended = fn.scaled_dot_product_attention(rotated(q), rotated(k), values)
+        x = x + linear(attended.transpose(0, 1).reshape(-1, d), key + "attn.wo")
+        pair = linear(norm(x, key + "norm2"), key + "mlp.w1").reshape(len(x), 2, -1)
+        x = x + linear(fn.silu(pair[:, 0]) * pair[:, 1], key + "mlp.w2")
+    features = norm(x, "vision.norm").T.reshape(1, d, g.height, g.width)
+    cells = fn.unfold(
+        fn.pad(features, (0, -g.width % r, 0, -g.height % r)), kernel_size=r, stride=r
+    )[0].T
+    expected = linear(fn.gelu(linear(cells, "aligner.w1")), "aligner.w2")
+    rows, cols = g.cells
+    newline = param("image_newline").expand(rows, 1, -1)
+    cells_with_breaks = torch.cat((expected.reshape(rows, cols, -1), newline), dim=1)
+    result = torch.cat(
+        [param("image_start")[None], cells_with_breaks.flatten(0, 1), param("image_end")[None]]
+    )
+    return result.numpy()
+
+
+def full_vision(folder, image):
+    import torch
+
+    torch.set_num_threads(min(4, torch.get_num_threads()))
+    model = Vision41.from_checkpoint(folder)
+    v = json.loads((Path(folder) / "config.json").read_text())["vision_config"]
+    with Image.open(image) as src:
+        img = src.convert("RGB")
+    grid = model.plan(*img.size)
+    actual = model.encode(img)
+    expected = torch_reference(model, v, img)
+    delta = np.abs(actual - expected)
+    a, b = actual.astype(np.float64), expected.astype(np.float64)
+    cosine = np.sum(a * b, axis=1) / (np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1))
+    report = dict(
+        vision_layers=model.depth,
+        weight_tensors=len(model.shapes),
+        patches=grid.height * grid.width,
+        tokens=grid.tokens,
+        hidden_size=model.text_width,
+        mean_error=float(delta.mean()),
+        max_error=float(delta.max()),
+        min_cosine=float(cosine.min()),
+        relative_l2=float(np.linalg.norm(a - b) / np.linalg.norm(b)),
+    )
+    print(json.dumps(report, indent=2), flush=True)
+    if (
+        not np.isfinite(cosine).all()
+        or report["relative_l2"] > 0.0005
+        or report["min_cosine"] < 0.99999
+    ):
+        raise AssertionError("Visual features differ from the PyTorch forward pass")
+
+
 def torch_parity():
     """Optional external numerical oracle using PyTorch's CPU SDPA, RMS norm, unfold and GELU."""
     import torch
-    import torch.nn.functional as fn
 
     worst = 0
     for size in ((10, 8), (34, 36), (62, 6), (100, 100)):
@@ -341,74 +456,18 @@ def torch_parity():
             )
         model = Vision41(cfg, weights)
         img = picture(*size)
-        g, patches = model.preprocess(img)
-        p, r = g.patch, g.stride
-        pixels = (
-            torch.tensor(np.asarray(img.resize(g.size, Image.Resampling.BICUBIC)))
-            .permute(2, 0, 1)
-            .float()
-        )
-        raw = ((pixels / 255 - 0.5) * 2).bfloat16().float()
-        sequence = fn.unfold(raw.unsqueeze(0), kernel_size=p, stride=p)[0].T
-        torch.testing.assert_close(
-            sequence, torch.from_numpy(patches.reshape(len(patches), -1)), rtol=0, atol=0
-        )
-        params = {k: torch.from_numpy(t) for k, t in weights.items()}
-
-        def linear(x, name):
-            return fn.linear(x, params[name + ".weight"], params.get(name + ".bias"))
-
-        def norm(x, name):
-            return fn.rms_norm(x, (v["hidden_size"],), params[name + ".weight"], eps=1e-6)
-
-        d = v["hidden_size"]
-        heads = v["num_attention_heads"]
-        dh = d // heads
-        half = dh // 2
-        angles = []
-        for i in range(g.height * g.width):
-            vertical, horizontal = divmod(i, g.width)
-            angles.append(
-                [
-                    pos / v["rope_theta"] ** (4 * k / dh)
-                    for pos in (vertical, horizontal)
-                    for k in range(dh // 4)
-                ]
-            )
-        angle = torch.tensor(angles, dtype=torch.float32)
-        rotations = torch.polar(torch.ones_like(angle), angle).unsqueeze(0)
-
-        def rotated(t):
-            z = torch.complex(t[:, :, :half], t[:, :, half:]) * rotations
-            return torch.cat((z.real, z.imag), dim=-1)
-
-        x = linear(sequence, "vision.patch_embed.proj")
-        for layer in range(v["num_hidden_layers"]):
-            key = f"vision.blocks.{layer}."
-            y = linear(norm(x, key + "norm1"), key + "attn.wqkv")
-            q, k, values = y.view(-1, 3, heads, dh).permute(1, 2, 0, 3)
-            attended = fn.scaled_dot_product_attention(rotated(q), rotated(k), values)
-            x = x + linear(attended.transpose(0, 1).reshape(-1, d), key + "attn.wo")
-            pair = linear(norm(x, key + "norm2"), key + "mlp.w1").reshape(len(x), 2, -1)
-            x = x + linear(fn.silu(pair[:, 0]) * pair[:, 1], key + "mlp.w2")
-        features = norm(x, "vision.norm").T.reshape(1, d, g.height, g.width)
-        cells = fn.unfold(
-            fn.pad(features, (0, -g.width % r, 0, -g.height % r)), kernel_size=r, stride=r
-        )[0].T
-        expected = linear(fn.gelu(linear(cells, "aligner.w1")), "aligner.w2")
-        actual = (
-            model.encode(img)[1:-1]
-            .reshape(g.cells[0], g.cells[1] + 1, -1)[:, :-1]
-            .reshape(expected.shape)
-        )
-        np.testing.assert_allclose(actual, expected.numpy(), rtol=3e-5, atol=4e-6)
-        worst = max(worst, float(np.max(np.abs(actual - expected.numpy()))))
+        actual = model.encode(img)
+        expected = torch_reference(model, v, img)
+        np.testing.assert_allclose(actual, expected, rtol=3e-5, atol=4e-6)
+        worst = max(worst, float(np.max(np.abs(actual - expected))))
     return {"torch": torch.__version__, "images": 4, "max_abs_error": worst}
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--torch"]:
         print(json.dumps(torch_parity()))
+    elif len(sys.argv) == 4 and sys.argv[1] == "--checkpoint":
+        full_vision(*sys.argv[2:])
     elif len(sys.argv) == 5 and sys.argv[1] == "--layout":
         print(json.dumps(check_layout(*sys.argv[2:])))
     else:

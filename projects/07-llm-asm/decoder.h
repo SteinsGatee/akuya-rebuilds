@@ -4,6 +4,12 @@
 #define AK_DECODER_H
 #include "quant.h"
 
+#ifndef AK_FREESTANDING
+/* The guest evaluates exp in x87 extended precision before storing FP32.
+   Use a wider intermediate here too, then round once at the same boundary. */
+static inline float ak_exp(float x) { return (float)exp((double)x); }
+#endif
+
 typedef unsigned int U;
 typedef struct {
     char magic[4];
@@ -113,7 +119,7 @@ static void attend(U pos, float *keys, float *values) {
         }
         float denominator = 0;
         for (U t = 0; t <= pos; t++) {
-            scores[t] = expf(scores[t] - peak);
+            scores[t] = ak_exp(scores[t] - peak);
             denominator += scores[t];
         }
         float *result = heads + head*d;
@@ -157,7 +163,7 @@ static void forward(U id, U pos, int final) {
         rms(input, state, gains, h);
         gemv(gate, w->gate, input, h, f);
         gemv(up, w->up, input, h, f);
-        for (U i = 0; i < f; i++) gate[i] = gate[i] * up[i] / (1 + expf(-gate[i]));
+        for (U i = 0; i < f; i++) gate[i] = gate[i] * up[i] / (1 + ak_exp(-gate[i]));
         gemv(delta, w->down, gate, f, h);
         axpy(state, delta, h, 1);
     }

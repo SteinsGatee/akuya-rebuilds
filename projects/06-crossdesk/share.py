@@ -5,6 +5,7 @@ import asyncio
 import secrets
 import shutil
 import ssl
+import sys
 from pathlib import Path
 
 from aiohttp import web
@@ -16,8 +17,19 @@ DIST = Path(__file__).resolve().parent / "dist"
 
 class Room:
     def __init__(
-        self, demo, control, *, folder=None, clipboard=False, monitors=False, monitor=None
+        self,
+        demo,
+        control,
+        *,
+        folder=None,
+        clipboard=False,
+        monitors=False,
+        monitor=None,
+        inbox=None,
     ):
+        if inbox and not demo:
+            raise ValueError("批量收件仅供练习桌面使用")
+        self.inbox = inbox
         self.folder = folder
         self.clipboard = clipboard
         self.monitors = monitors
@@ -30,6 +42,13 @@ class Room:
         self.done = asyncio.Event()
 
     async def approve(self, peer):
+        if self.demo and self.inbox:
+            mode = "查看并操作" if self.control else "查看"
+            print(
+                f"{peer} 请求{mode}练习桌面。收件目录 {self.inbox}，每批单独确认。输入 YES 配对，其他内容拒绝。",
+                flush=True,
+            )
+            return (await asyncio.to_thread(sys.stdin.readline)).strip() == "YES"
         if self.demo:
             return True
         mode = "查看并操作" if self.control else "查看"
@@ -43,7 +62,8 @@ class Room:
             extra.append("系统输出声音")
         details = "，同时授权" + "、".join(extra) if extra else ""
         reply = await asyncio.to_thread(
-            input, f"{peer} 请求{mode}你的{screen}{details}。输入 YES 接受本次连接，其他内容拒绝 > "
+            input,
+            f"{peer} 请求{mode}你的{screen}{details}。输入 YES 接受本次连接，其他内容拒绝 > ",
         )
         return reply.strip() == "YES"
 
@@ -67,7 +87,7 @@ class Room:
         self.busy = True
         try:
             await ws.send_json({"state": "pending"})
-            kind = {"agent": "Agent", "terminal": "终端"}.get(
+            kind = {"agent": "Agent", "terminal": "终端", "gallery": "设备墙"}.get(
                 request.headers.get("X-Pairdesk-Client"), "浏览器"
             )
             if not await self.approve(f"{kind} {request.remote}"):
@@ -75,7 +95,7 @@ class Room:
                 return ws
             self.code = ""
             print("会话已开始，随时按 Ctrl+C 结束。", flush=True)
-            self.active = Session(self, ws)
+            self.active = Session(self, ws, gallery=kind == "设备墙")
             await self.active.run()
         except Exception as exc:
             print(f"共享已中止，{exc}", flush=True)
@@ -131,10 +151,13 @@ async def serve(args):
         and (not args.monitor.endswith(".monitor") or not shutil.which("ffmpeg"))
     ):
         raise SystemExit("音频需要 FFmpeg 与 PulseAudio 输出监视器，名称以 .monitor 结尾")
+    if args.inbox and (not args.demo or not args.inbox.is_dir()):
+        raise SystemExit("--inbox 只接受练习桌面上已有的收件目录")
     room = Room(
         args.demo,
         args.control,
         folder=args.folder,
+        inbox=args.inbox,
         clipboard=args.clipboard,
         monitors=args.monitors,
         monitor=args.monitor or ("practice" if args.demo else None),
@@ -163,6 +186,7 @@ if __name__ == "__main__":
     p.add_argument("--demo", action="store_true", help="use only the practice desktop")
     p.add_argument("--control", action="store_true", help="also allow mouse and keyboard")
     p.add_argument("--folder", type=Path, help="explicit folder for bidirectional file exchange")
+    p.add_argument("--inbox", type=Path, help="接收设备墙确认后的练习文件，须同时开启 --demo")
     p.add_argument("--monitors", action="store_true", help="allow viewer to switch monitors")
     p.add_argument(
         "--clipboard", action="store_true", help="allow explicit text clipboard exchange"

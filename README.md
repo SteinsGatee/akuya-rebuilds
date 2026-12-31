@@ -2,7 +2,7 @@
 
 **[下载离线体验包](https://github.com/SteinsGatee/akuya-rebuilds/raw/refs/heads/main/examples/try-it.zip)**　·　[逐项对照原版](docs/2026-12-31-原版功能对照/README.md)　·　[硬件实测与待验项](docs/2026-12-31-原版功能对照/硬件验收.md)　·　[测试步骤](docs/2026-12-31-周榜重写/验证.md)　·　[English](README.en.md)
 
-从[这期 GitHub 周榜](https://zhuanlan.zhihu.com/p/2113217036759455377)挑出的 20 个项目，每项都有源码、中文说明、示例和测试。可以直接玩一关三维飞行、给零件开孔，或查看同一个模型怎样从启动盘算出第一个词。
+从[这期 GitHub 周榜](https://zhuanlan.zhihu.com/p/2113217036759455377)挑出的 20 个项目，每项都有源码、中文说明、示例和测试。可以直接玩一关三维飞行、给零件开孔，或查看启动盘怎样连续运行一个 15 亿参数模型。
 
 [![四条真实三维航线，点击查看六秒实录](projects/09-opengame/examples/flight.png)](projects/09-opengame/examples/flight.mp4)
 
@@ -14,7 +14,7 @@
 | --- | --- |
 | `games/channel.html` | 看下一个门的方向，点六个位置或用方向键改变航道和高度。其他关卡可从 `game-list.csv` 查找。 |
 | `09-Arcade.html` | 在「100 个开局」中选「云顶快线」，改机身、航线和光照，再导出可以独立玩的 HTML。 |
-| `05-Cutplane.html` | 改法兰长度、点模型开圆孔，查看体积，撤销再导出 STL。 |
+| `05-Cutplane.html` | 改法兰长度、点模型开圆孔，查看体积，撤销再导出 STL、GLB 或 3MF。 |
 | `13-PixelFX.html` | 选「编排动作与图层」，调整命中帧和手部特效，导出透明图集或 GIF。 |
 | `20-Lantern.html` | 从剧本生成分镜，改对白、角色和镜头，保存一张静帧或渲染视频。 |
 | `04-Pitboard.html` | 按显卡筛选项目，比较 18 期公开记录。离线包只有主动刷新才联网。 |
@@ -27,11 +27,11 @@
 | --- | --- | --- |
 | 01 [autoclip](https://github.com/zhouxiaoka/autoclip) | [拾光](projects/01-autoclip) 按画面、声音、字幕和参考图剪辑，做双语字幕与发布排期 | [竖屏短片](projects/01-autoclip/examples/portrait.mp4) |
 | 02 [unslop](https://github.com/heydamir/unslop) | [界面校样](projects/02-unslop) 找出手机和桌面布局问题，分步尝试 CSS 并复测 | [修复录像](projects/02-unslop/examples/story.mp4) |
-| 03 [rust-anything](https://github.com/erkamyaman/rust-anything) | [Ferry](projects/03-rust-anything) 对照 12 门语言的整数函数，将带类型的 Python 模块接入 Rust 并随时切回 | [小店结账](projects/03-rust-anything/examples/shop) |
+| 03 [rust-anything](https://github.com/erkamyaman/rust-anything) | [Ferry](projects/03-rust-anything) 对照 12 门语言的整数函数，接入 Rust 模块并随时切回 | [24,851 个标准库用例](projects/03-rust-anything/examples/stdlib) |
 | 04 [portwatch-vi](https://github.com/4lwayz/portwatch-vi) | [Pitboard](projects/04-portwatch-vi) 按证据比较移植进度，查看历史、候选、关注清单和 RSS | [历史走势](projects/04-portwatch-vi/examples/history.png) |
 | 05 [forma / Sculta](https://github.com/wrong-nebula/sculta) | [Cutplane](projects/05-forma) 浏览器编辑零件，本机做曲面、装配、STEP、绘图和格式转换 | [探测车](projects/05-forma/examples/rover.glb) · [台灯](projects/05-forma/examples/lamplight.glb) |
-| 06 [crossdesk](https://github.com/kunkundi/crossdesk) | [同窗](projects/06-crossdesk) 经共享端批准，看屏、切屏、操作、传文件，也可在终端查看 | [多设备界面](projects/06-crossdesk/examples/wall.png) |
-| 07 [llm.asm](https://github.com/alesha-pro/llm.asm) | [启动盘里的模型](projects/07-llm-asm) 在桌面和 QEMU 中读取真实 GGUF，支持 Multiboot 与 UEFI | [启动程序](projects/07-llm-asm/bare) |
+| 06 [crossdesk](https://github.com/kunkundi/crossdesk) | [同窗](projects/06-crossdesk) 经共享端批准，看屏、切屏、收发文件，也能分组查看和用终端操作 | [分组收件](projects/06-crossdesk/examples/delivery.png) |
+| 07 [llm.asm](https://github.com/alesha-pro/llm.asm) | [启动盘里的模型](projects/07-llm-asm) 在桌面和 QEMU 中读取真实 GGUF，用 Multiboot 和 UEFI 启动并连续推理 | [启动程序](projects/07-llm-asm/bare) |
 | 08 [stitch-skills](https://github.com/google-labs-code/stitch-skills) | [Screen Workshop](projects/08-stitch-skills) 16 个技能，覆盖设计系统、跨页检查、React、移动组件与视频 | [数据面板](projects/08-stitch-skills/examples/demo/overview.png) |
 | 09 [opengame](https://github.com/nexu-io/opengame) | [小游坊](projects/09-opengame) 改编 25 种原创玩法和 100 个开局，合并提案、模拟通关和导出预告 | [三维航线编辑器](projects/09-opengame/examples/flight-editor.png) |
 | 10 [nvdriver](https://github.com/nvdriver/nvdriver) | [NV Probe](projects/10-nvdriver) 诊断 PCIe，测试 Linux 内存队列，在 CPU 和 Apple GPU 执行 PTX 子集 | [矩阵乘法](projects/10-nvdriver/examples/matrix.ptx) |
@@ -43,7 +43,7 @@
 | 16 [xnulinux](https://github.com/AFK-surf/xnulinux) | [Darwin 调用实验](projects/16-xnulinux) 在 Linux 模块里处理 Mach 消息、虚拟内存、文件和进程通知 | [客户程序](projects/16-xnulinux/parcel.S) |
 | 17 [WSM](https://github.com/mxhm11cr/WSM) | [Window Seat](projects/17-wsm) 打开受支持的 ARM64 Mac 程序，或通过授权 SSH 连接单个应用窗口 | [便签程序](projects/17-wsm/examples/DeskNote.m) |
 | 18 [treg](https://github.com/superdesigndev/treg) | [Relay Desk](projects/18-treg) 汇集 MCP 和 OpenAPI 工具，按权限安装团队技能、审计本机命令 | [团队装箱演示](projects/18-treg/team_demo.py) |
-| 19 [DeepInfer](https://github.com/deepseek-ai/DeepInfer) | [Pocket Infer](projects/19-deepinfer) 跑本机大模型、流式与受限输出，检查 V4.1 视觉、专家、记忆表和草稿 | [真实权重核对](projects/19-deepinfer/verify_r1.py) |
+| 19 [DeepInfer](https://github.com/deepseek-ai/DeepInfer) | [Pocket Infer](projects/19-deepinfer) 跑 1.5B 大模型和 V4.1 的完整视觉编码器，支持流式与受限输出 | [真实权重核对](projects/19-deepinfer/verify_r1.py) |
 | 20 [claude-animated-shorts](https://github.com/mromidev/claude-animated-shorts) | [灯岛](projects/20-claude-animated-shorts) 从剧本编排角色和镜头，加入拟音与旁白，输出字幕和竖屏成片 | [《春天的回执》](projects/20-claude-animated-shorts/examples/spring.mp4) |
 
 ## 从源码看到成品

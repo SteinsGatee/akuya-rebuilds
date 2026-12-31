@@ -126,7 +126,7 @@ def package():
             """周榜重写实验室 · 解压后，用近期版本的 Chrome 打开 HTML 文件。
 
 04-Pitboard          查看社区记录，按显卡、项目和开发阶段筛选。联网时可手动刷新。
-05-Cutplane          调尺寸、开孔、加凸台并导出 STL、OBJ 或 PNG。需 WebGL 2 与 WebAssembly。
+05-Cutplane          调尺寸、开孔、加凸台并导出 STL、OBJ、GLB、3MF 或 PNG。需 WebGL 2 与 WebAssembly。
 09-Arcade            从 25 种玩法、100 个开局中选择并改编。games 文件夹里有 100 个可单独运行的 HTML。
                      试试 games/channel.html 的三维飞行，需要 WebGL 2。
                      每种玩法的默认关卡无编号，另外三个文件以 -2、-3、-4 区分。game-list.csv 有名称和目标。

@@ -3,8 +3,10 @@ import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
+import { unzipSync, strFromU8 } from 'fflate'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createKernel } from './web/kernel.mjs'
 
 const wasm = await readFile('target/wasm32-unknown-unknown/release/cutplane.wasm')
@@ -22,11 +24,35 @@ for (const name of ['hub', 'clip']) {
     const bytes = await readFile(join(tmp, name, 'part.' + type))
     assert(Buffer.from(core.build(recipe, type)).equals(bytes), name + ' ' + type + ' mismatch')
   }
+  const binary = Buffer.from(core.build(recipe, 'glb'))
+  assert.equal(binary.readUInt32LE(8), binary.length)
+  const gltf = await new GLTFLoader().parseAsync(
+    binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.length),
+    '',
+  )
+  const restored = gltf.scene.children[0]
+  assert.equal(restored.material.color.getHexString(), '297ba2')
+  assert.deepEqual(Array.from(restored.geometry.index.array), m.faces.flat())
+  const json = JSON.parse(binary.toString('utf8', 20, 20 + binary.readUInt32LE(12)))
+  assert.equal(json.accessors[1].count, m.faces.length * 3)
+  assert.equal(json.buffers[0].byteLength, m.points.length * 12 + m.faces.length * 12)
+  const start = 28 + binary.readUInt32LE(12)
+  for (let i = 0; i < m.points.length; i++) {
+    const [x, y, z] = m.points[i]
+    for (const [j, mm] of [x, z, -y].entries())
+      assert.equal(binary.readFloatLE(start + i * 12 + 4 * j), Math.fround(mm / 1000))
+  }
+  const model = strFromU8(unzipSync(core.build(recipe, '3mf'))['3D/3dmodel.model'])
+  assert.equal(model.match(/<triangle /g).length, m.faces.length)
+  assert.equal(model.match(/<vertex /g).length, m.points.length)
+  assert.ok(model.includes('unit="millimeter"'))
+  assert.ok(model.includes('displaycolor="#297BA2FF"'))
+  assert.throws(() => core.build(recipe, '3mf', 'red'))
   const png = Buffer.from(core.build(recipe, 'png'))
   assert.equal(png.readUInt32BE(16), 840)
   assert.throws(() => core.build({ features: [] }))
 }
-console.log('Native and browser mesh, binary STL and OBJ match on both fixtures')
+console.log('Both fixtures: native/WASM meshes, STL, OBJ, GLB topology/colour and 3MF units verified')
 await rm(tmp, { recursive: true, force: true })
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const browser = await chromium.launch({
@@ -98,6 +124,16 @@ try {
       assert.equal(await p.getByRole('alert').count(), 0)
     }
     await p.getByLabel('零件示例').selectOption({ label: '轴承法兰' })
+    if (width === 1400) {
+      await button('黄铜').click()
+      for (const type of ['glb', '3mf']) {
+        await p.getByLabel('文件格式').selectOption(type)
+        const [saved] = await Promise.all([p.waitForEvent('download'), button('导出').click()])
+        assert(saved.suggestedFilename().endsWith('.' + type))
+        const fixture = JSON.parse(await readFile('examples/hub.json', 'utf8'))
+        assert((await readFile(await saved.path())).equals(Buffer.from(core.build(fixture, type, '#d18c27'))))
+      }
+    }
     await p.getByLabel('文件格式').selectOption('png')
     const [picture] = await Promise.all([p.waitForEvent('download'), button('导出').click()])
     assert((await readFile(await picture.path())).readUInt32BE(16) > 200)

@@ -217,6 +217,7 @@ footer a {
   font-size: 14px;
 }
 .search input {
+  min-height: 40px;
   width: 132px;
   min-width: 0;
   flex: 1;
@@ -457,8 +458,8 @@ footer a {
     font-size: 11px;
   }
   .refresh {
-    height: 36px;
-    width: 36px;
+    height: 42px;
+    width: 42px;
   }
   .mast {
     display: block;
@@ -524,13 +525,13 @@ footer a {
   }
   .rank,
   .current {
-    font-size: 12px;
+    font-size: 13px;
   }
   .fps {
     font-size: 22px;
   }
   .fps small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .detail {
     padding: 8px 20px 22px 39px;
@@ -541,7 +542,7 @@ footer a {
   }
   .detail p,
   .detail li span {
-    font-size: 12px;
+    font-size: 13px;
   }
   footer {
     grid-template-columns: 1fr;

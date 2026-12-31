@@ -532,9 +532,9 @@ dd > span:first-of-type:not(:last-child) {
     padding: 0 10px;
   }
   .palette button {
-    width: 30px;
-    height: 30px;
-    min-height: 30px;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
   }
   .palette i {
     width: 20px;
@@ -589,7 +589,7 @@ dd > span:first-of-type:not(:last-child) {
   }
   .outputs button,
   .outputs select {
-    min-height: 37px;
+    min-height: 42px;
   }
   .look,
   .choices {
@@ -607,8 +607,8 @@ dd > span:first-of-type:not(:last-child) {
     display: none;
   }
   .toggles button {
-    min-height: 31px;
-    font-size: 12px;
+    min-height: 40px;
+    font-size: 13px;
     padding: 0 7px;
   }
   .palette {
@@ -616,8 +616,7 @@ dd > span:first-of-type:not(:last-child) {
     padding: 3px;
   }
   .palette button {
-    width: 28px;
-    height: 30px;
+    width: clamp(28px, 8.5vw, 40px);
   }
   .palette i {
     height: 18px;

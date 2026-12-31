@@ -330,7 +330,7 @@ h2 {
 .swatches input {
   width: 23px;
   flex: 1;
-  height: 33px;
+  height: 42px;
   border: none;
   padding: 0;
   background: none;
@@ -429,7 +429,7 @@ small {
   }
   nav button {
     padding: 4px 10px;
-    min-height: 36px;
+    min-height: 42px;
   }
   .results {
     min-height: 52px;

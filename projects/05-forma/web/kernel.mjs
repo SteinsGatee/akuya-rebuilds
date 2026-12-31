@@ -1,3 +1,5 @@
+import { encodeMesh } from './mesh-formats.mjs'
+
 const encode = new TextEncoder()
 const decode = new TextDecoder()
 const formats = ['mesh', 'stl', 'obj', 'png']
@@ -5,7 +7,8 @@ const formats = ['mesh', 'stl', 'obj', 'png']
 export async function createKernel(bytes) {
   const { instance } = await WebAssembly.instantiate(bytes, {})
   const core = instance.exports
-  function build(recipe, format = 'mesh') {
+  function build(recipe, format = 'mesh', color) {
+    if (format === 'glb' || format === '3mf') return encodeMesh(build(recipe), format, color)
     const id = formats.indexOf(format)
     if (id < 0) throw Error('Unknown export format ' + format)
     const data = encode.encode(typeof recipe === 'string' ? recipe : JSON.stringify(recipe))

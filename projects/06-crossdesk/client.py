@@ -11,12 +11,12 @@ import getpass
 import json
 import os
 import sys
-from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import aiohttp
-from PIL import Image
+
+from terminal_view import ansi, kitty, live, sixel
 
 
 def origin(value):
@@ -42,8 +42,18 @@ class Desk:
         self.info = {}
         self.frame = None
         self.snapshots = asyncio.Queue()
+        self.receipts = asyncio.Queue()
         self.ack = asyncio.Event()
         self.closed = False
+
+    @property
+    def available_inbox(self):
+        return bool(
+            self.info.get("demo")
+            and self.info.get("inbox")
+            and not self.info.get("paused")
+            and not self.closed
+        )
 
     async def connect(self, client, code, kind="terminal"):
         self.ws = await client.ws_connect(
@@ -78,11 +88,14 @@ class Desk:
                         if data.get("paused"):
                             self.frame = None
                         self.ack.set()
+                    elif data["state"] == "delivery":
+                        self.receipts.put_nowait(data)
                     elif data["state"] == "practice":
                         self.practice = data
         finally:
             self.closed = True
             self.snapshots.put_nowait(None)
+            self.receipts.put_nowait(None)
             self.ack.set()
 
     async def snapshot(self):
@@ -118,34 +131,6 @@ class Desk:
     async def close(self):
         await self.ws.close()
         await self.reader
-
-
-def ansi(data, cols):
-    image = Image.open(BytesIO(data)).convert("RGB")
-    h = max(2, round(image.height * cols / image.width / 2) * 2)
-    small = image.resize((cols, h), Image.Resampling.BILINEAR)
-
-    def code(p):
-        return ";".join(map(str, p))
-
-    lines = []
-    for y in range(0, h, 2):
-        line = "".join(
-            f"\033[38;2;{code(small.getpixel((x, y)))};48;2;{code(small.getpixel((x, y + 1)))}m▀"
-            for x in range(cols)
-        )
-        lines.append(line + "\033[0m")
-    return lines
-
-
-def kitty(data):
-    payload = base64.b64encode(data).decode()
-    parts = []
-    for start in range(0, len(payload), 4096):
-        flags = "a=T,f=100," if start == 0 else ""
-        more = int(start + 4096 < len(payload))
-        parts.append("\033_G" + flags + f"m={more};" + payload[start : start + 4096] + "\033\\")
-    return "".join(parts)
 
 
 def status(desks):
@@ -254,8 +239,15 @@ async def run(args):
                     if args.mode == "mcp":
                         raise ValueError(f"Set {env} for this session")
                     code = getpass.getpass(f"{url} 一次性连接码 > ")
-                kind = "agent" if args.mode == "mcp" else "terminal"
-                desks.append(await Desk(url).connect(http, code, kind))
+                kind = {"mcp": "agent", "gallery": "gallery"}.get(args.mode, "terminal")
+                try:
+                    desks.append(await Desk(url).connect(http, code, kind))
+                except (ValueError, aiohttp.ClientError) as exc:
+                    if args.mode != "gallery":
+                        raise
+                    print(f"设备 {i} 未加入本次设备墙 · {exc}", file=sys.stderr, flush=True)
+            if not desks:
+                raise ValueError("没有获准连接的主机")
             if args.mode == "gallery":
                 from wall import run_wall
 
@@ -279,8 +271,12 @@ async def run(args):
                 with Path(args.out).open("xb") as file:
                     file.write(data)
                 return
-            if args.mode == "kitty":
-                print(kitty(await desks[0].snapshot()), flush=True)
+            if args.live:
+                await live(desks, args.mode, args.columns)
+                return
+            if args.mode in ("kitty", "sixel"):
+                encode = kitty if args.mode == "kitty" else sixel
+                print(encode(await desks[0].snapshot()), flush=True)
                 return
             print("\033[?25l", end="")
             try:
@@ -310,9 +306,12 @@ async def run(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("mode", choices=["wall", "snapshot", "kitty", "mcp", "gallery"])
+    p.add_argument("mode", choices=["wall", "snapshot", "kitty", "sixel", "mcp", "gallery"])
     p.add_argument("urls", nargs="+")
     p.add_argument("--columns", type=int, default=68)
+    p.add_argument(
+        "--live", action="store_true", help="interactive read-only terminal view with zoom and pan"
+    )
     p.add_argument("--out", default="desk.png")
     p.add_argument(
         "--allow-clicks",
@@ -320,6 +319,10 @@ if __name__ == "__main__":
         help="allow single clicks in gallery or MCP on control-approved connections",
     )
     args = p.parse_args()
+    if args.columns < 1:
+        p.error("列宽须大于零")
+    if args.live and args.mode not in ("wall", "kitty", "sixel"):
+        p.error("--live 只用于终端画面")
     try:
         asyncio.run(run(args))
     except KeyboardInterrupt:

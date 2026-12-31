@@ -135,6 +135,9 @@ def store(path, data):
 def process(action, config, only):
     root = config.resolve().parent
     manifest = tomllib.loads(config.read_text(encoding="utf-8"))
+    if "contracts" in manifest:
+        from contracts import process_contracts
+        return process_contracts(action,config,manifest["contracts"],only)
     if "units" in manifest:
         return process_project(action, config, manifest["units"], only, manifest.get("workload"))
     if action not in ("record", "check", "status"):

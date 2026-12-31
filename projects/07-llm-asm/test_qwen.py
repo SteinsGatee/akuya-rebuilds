@@ -136,6 +136,22 @@ class Qwen(unittest.TestCase):
             weights = train(features, labels, 3, engine, 25)
             np.testing.assert_array_equal((features @ weights.T).argmax(1), labels)
 
+    def test_incremental_scores_match_full_replay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cached.gguf"
+            for arch in ("qwen2", "qwen3"):
+                fixture(path, arch)
+                model = GGUF(path)
+                prompt = Tokenizer(model.meta).encode("ab")
+                with Decoder(model, 16, 2, self.engines[0]) as cached:
+                    for _ in range(8):
+                        actual = cached.logits(prompt)
+                        # Start with empty KV. On Linux x86 this also checks NASM
+                        # against the independent C path, including non-SIMD tails.
+                        with Decoder(model, 16, 1, self.engines[-1]) as fresh:
+                            np.testing.assert_array_equal(actual, fresh.logits(prompt))
+                        prompt.append(int(actual.argmax()))
+
     def test_local_api(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "tiny.gguf"

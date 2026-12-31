@@ -54,7 +54,8 @@ class Multiboot(unittest.TestCase):
     def verify(self, model, prefix, expected, cold, uefi=False):
         tok = Tokenizer(model.meta)
         ids = tok.encode(prefix)
-        n = len(expected.encode()) + 1
+        # Leave room past the first EOS so a decoder ignoring it fails.
+        n = len(expected.encode()) + 3
         if cold:
             result = boot(model, ids, n, uefi)
         else:
@@ -66,7 +67,7 @@ class Multiboot(unittest.TestCase):
         self.assertEqual(result.ids, [*tok.encode(expected), 256])
         self.assertEqual(result.text, expected.encode())
         diff = compare(model, ids, n, result)
-        self.assertLess(diff, 0.05, msg=result.log)
+        self.assertLess(diff, 1e-5, msg=result.log)
         mode = "UEFI" if uefi else "Multiboot" if cold else "payload"
         print(f"{model.arch} {mode} {prefix!r} -> {expected!r}; "
               f"{len(result.ids)} tokens match, max logit delta {diff:.6g}")

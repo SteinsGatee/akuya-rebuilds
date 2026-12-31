@@ -22,7 +22,7 @@ def normalized(key):
 
 
 class Shards:
-    def __init__(self, root):
+    def __init__(self, root, *, required=None):
         self.root = Path(root).resolve()
         index = self.root / "model.safetensors.index.json"
         if index.is_file():
@@ -31,7 +31,12 @@ class Shards:
             with safe_open(self.root / "model.safetensors", framework="np") as s:
                 names = {k: "model.safetensors" for k in s.keys()}
         self.index = {normalized(k): (v, k) for k, v in names.items()}
-        for name in set(names.values()):
+        if required is not None:
+            missing = set(required) - self.index.keys()
+            if missing:
+                raise ValueError("Missing required tensor: " + min(missing))
+            self.index = {name: self.index[name] for name in required}
+        for name in {filename for filename, _ in self.index.values()}:
             path = (self.root / name).resolve()
             if (
                 not path.is_relative_to(self.root)

@@ -2,7 +2,8 @@
 set -eu
 mkdir -p build
 compile_engine() {
-    cc -O3 -std=c11 -Wall -Wextra -Werror -ffast-math -fno-finite-math-only \
+    # Keep rounding and reduction order consistent with the SSE2 guest.
+    cc -O3 -std=c11 -Wall -Wextra -Werror -ffp-contract=off -fno-math-errno \
        -fno-strict-aliasing -pthread qengine.c "$@" -lm
 }
 case "$(uname -s)-$(uname -m)" in

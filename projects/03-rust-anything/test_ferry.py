@@ -28,7 +28,7 @@ class TestFerry(unittest.TestCase):
 
     def test_all_sources_compile_and_disagree_after_mutation(self):
         examples = ROOT / "examples"
-        shutil.copytree(examples, self.folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".ferry", "*.rs", "languages", "shop"))
+        shutil.copytree(examples, self.folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".ferry", "*.rs", "languages", "shop", "stdlib"))
         self.assertEqual(self.cli("scan", ".").count("可生成"), 5)
         self.cli("record", self.cfg)
         for module in tomllib.loads(self.cfg.read_text())["modules"]:

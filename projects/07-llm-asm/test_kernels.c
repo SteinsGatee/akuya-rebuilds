@@ -10,6 +10,12 @@ static unsigned next_byte(void) {
 }
 
 int main(void) {
+    /* A linear sum loses the second element. The SSE2 reduction cancels
+       opposite lanes first, including any scalar tail added to lane zero. */
+    const float cancel[] = {0x1p30f, 1, -0x1p30f, 1, 3, 4, 5, 1};
+    const float ones[] = {1, 1, 1, 1, 1, 1, 1, 1};
+    if (dot32(cancel, ones, 4) != 2 || dot32(cancel, ones, 7) != 2 ||
+        dot32(cancel, ones, 8) != 7) return 1;
     float x[512], weights[512], scratch[512], y[512], scales[16];
     int sums[16];
     int8_t bytes[512];
