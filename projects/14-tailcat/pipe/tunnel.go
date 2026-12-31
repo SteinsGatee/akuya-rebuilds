@@ -1,4 +1,4 @@
-package main
+package pipe
 
 import (
 	"context"
@@ -102,10 +102,10 @@ func (t *tunnel) Port() (int, error) {
 }
 
 func openTunnel(priv key.NodePrivate, peer key.NodePublic, port int, to netip.AddrPort, sending bool) (*tunnel, error) {
-	return openWithBind(priv, peer, port, to, sending, conn.NewDefaultBind())
+	return openWithBind(priv, peer, port, to, sending, conn.NewDefaultBind(), nil)
 }
 
-func openWithBind(priv key.NodePrivate, peer key.NodePublic, port int, to netip.AddrPort, sending bool, transport conn.Bind) (*tunnel, error) {
+func openWithBind(priv key.NodePrivate, peer key.NodePublic, port int, to netip.AddrPort, sending bool, transport conn.Bind, psk *[32]byte) (*tunnel, error) {
 	if priv.IsZero() || peer.IsZero() || priv.Public() == peer || port < 0 || port > 65535 {
 		return nil, errors.New("invalid identity, peer or port")
 	}
@@ -132,6 +132,9 @@ func openWithBind(priv key.NodePrivate, peer key.NodePublic, port int, to netip.
 	t := &tunnel{s, dev}
 	config := fmt.Sprintf("private_key=%s\nlisten_port=%d\npublic_key=%s\nallowed_ip=%s/32\n",
 		priv.UntypedHexString(), port, peer.UntypedHexString(), remote.Addr.String())
+	if psk != nil {
+		config += fmt.Sprintf("preshared_key=%x\n", psk[:])
+	}
 	if to.IsValid() {
 		config += "endpoint=" + to.String() + "\n"
 	}

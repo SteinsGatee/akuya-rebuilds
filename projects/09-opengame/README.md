@@ -1,55 +1,89 @@
-# 小游坊 · 八款可改编的街机游戏
+# 小游坊 · 25 种原创玩法，100 个开局
 
-[下载《潮汐收信人》](examples/boat.html) 后双击 HTML 即可离线玩。用左右键或拖动小船接星星，避开暗礁，集齐七颗就能通关。
+[下载《潮汐收信人》](examples/boat.html) 后双击 HTML 即可离线玩。左右拖动小船，躲开暗礁，接住七颗星。也可以先看 [6 秒试玩录像](examples/trailer.mp4)或[全部开局的实测记录](examples/balance.csv)。
 
-![工作台里的潮汐收信人](examples/studio.png)
+![游戏工作台](examples/studio.png)
 
-## 打开工作台
+## 选一关，改成自己的游戏
 
-使用 Node.js 22.12+。在本目录执行以下命令，打开终端显示的地址。
+本目录使用 Node.js 22.12+。执行以下命令，打开终端显示的地址。
 
 ```sh
 npm ci
 npm run dev
 ```
 
-左边选玩法，中间试玩，右边可以打一句话改编，例如“日落跑酷，5 条命，目标 10 分，标题《月上行》”。也可以直接调整色板、速度、机会、时限和随机种子。每次有效编辑都会重置试玩，支持撤销、重做。浏览器记住当前作品，保存 JSON 可继续改编，导出 HTML 可直接分享。
+1. 点击「100 个开局」，按玩法、作品名或编号查找。比如「双礁湾」有连续两块礁石，「灯桥」要走过三段弯道。每种玩法都有默认版和三种专门设计的开局。
+2. 右侧可以直接调数值。也能用规则助手输入“日落跑酷，5 条命，目标 10 分，标题《月上行》”。改编会重置试玩，支持撤销和重做。
+3. 进入「项目工坊」。可以逐格改迷宫、推箱或填图的地图，修改分支故事，画 12 × 12 徽章或导入自己的透明 PNG。迷宫会检查能否走到所有星星和出口，推箱会搜索实际推法。
+4. 在「事件规则」里添加一次性的触发动作。例如得到第 1 分后奖励 5 秒，剩余 10 秒时提示玩家。回到「发布包」运行完整操作、漏按一半、静置三组测试。
+5. 「我的作品」在浏览器中保留多个版本。「保存 JSON」便于换电脑继续编辑，「导出游戏 HTML」提供离线单文件。「发布包」可选横屏侧栏、结局按钮和 HTTPS 地址，下载含首页、嵌入页、JSON 与检查结果的 ZIP。
 
-| 玩法 | 编号 | 目标与操作 |
+触摸和键盘都能玩，Esc 暂停或继续。启用系统减少动态效果后，开场静止，游玩只保留必要运动。
+
+## 玩法索引
+
+| 类型 | 编号 | 可改编的内容 |
 | --- | --- | --- |
-| 接住星星 | `catch` | 拖船或按左右键接星。漏接和撞礁都会丢一颗心 |
-| 跳跃跑酷 | `jump` | 点屏幕或按空格跳过货箱，落地后才能再跳 |
-| 轨道对准 | `orbit` | 卫星划过黄色弧线时轻点或按空格 |
-| 反应点击 | `tap` | 在窗口熄灭前点星星，或按对应的 1–9 |
-| 翻转花园 | `garden` | 点击会同时切换相邻花朵，目标是让花全部盛开 |
-| 翻牌配对 | `pairs` | 先后翻开两张相同的牌，凑齐八对 |
-| 迷宫寻路 | `maze` | 收集三颗星之后走到右下角出口 |
-| 旋转管线 | `pipes` | 顺时针旋转格子，让光从左上角到达右下角 |
+| 接星、跑酷、轨道、反应 | `catch` / `jump` / `orbit` / `tap` | 星星和暗礁的落点、箱子间距、圆弧角度、亮灯次序 |
+| 叠楼、立体飞行、滑翔、射线 | `stack` / `channel` / `glider` / `aim` | 平台宽度、门所在的航道、缺口高度、瞄准点序列 |
+| 弹球、平衡、三线守卫 | `rebound` / `balance` / `tower` | 初始速度、重力偏移和阵风、敌人的来袭方向 |
+| 花园、配对、记忆、圆盘 | `garden` / `pairs` / `echo` / `hanoi` | 联动顺序、卡组排列、闪灯序列、盘数与初始位置 |
+| 迷宫、管线、填图、推箱 | `maze` / `pipes` / `picture` / `warehouse` | 走廊、管线路径、图案、货架和目标位置 |
+| 连线、消除、滑块、速算 | `route` / `fuse` / `slide` / `math` | 禁行格、珍珠分布、滑块初始布局、题型和数字范围 |
+| 分支叙事、远征 | `story` / `voyage` | 文本、选择与去向、风暴顺序和路线长度 |
 
-益智玩法用方向键移动，空格确认。花园和管线按「提示」会标出下一个推荐格。所有玩法都能用 Esc 暂停或继续。开启系统「减少动态效果」后，标题停在静态画面，游玩保留必要运动。
+[关卡数据](catalog.js)中的 `course`、`board` 和 `dialogue` 随工程一起保存。通过 JSON 可以精调其余玩法的参数。新增机制需要在 [engine.js](engine.js) 或 [gameplay.js](gameplay.js) 中编写逻辑、输入与绘制。
 
-## 在终端生成和改编
-
-CLI 只依赖 Node.js。以下命令给同一份底稿应用美术和数值两份改动，并导出可玩的单文件。
+## 终端和多 Agent 协作
 
 ```sh
-node arcade.mjs new '做一个森林迷宫，种子 211' > maze.json
+node arcade.mjs catalog 迷宫
+node arcade.mjs edition maze.2 > maze.json
 node arcade.mjs edit maze.json '星云配色，时限 90 秒' > night.json
-node arcade.mjs merge examples/boat.json examples/art.json examples/rules.json > sunset.json
-node arcade.mjs export sunset.json sunset.html
+node arcade.mjs simulate night.json
+node arcade.mjs export night.json night.html
 ```
 
-`node arcade.mjs list` 查看玩法、主题和参数范围。`merge` 遇到两个协作者为同一字段提交不同值会指出冲突。`export` 需要新文件名。输入都是数据，预览与导出使用相同的 [Canvas 引擎](engine.js)。
+`node arcade.mjs list` 列出编号、配色和参数范围。`node arcade.mjs new '森林迷宫'` 也可直接起稿。导出时使用新文件名。
 
-## 接入 Agent
+需要不同设计者同时改一份底稿时，先创建项目，再各自提交基于同一版本号的改动。工作目录默认在 `arcade-work/`，可设置 `ARCADE_HOME`。
 
-- **本地规则**支持中英文玩法、颜色、难度、速度、时限、标题、目标和种子。`new`、`edit` 与默认网页编辑均离线工作。
-- **指定模型**可通过 `ARCADE_MODEL` 启用。默认请求本机 `http://127.0.0.1:11434/v1/chat/completions`，可用 `ARCADE_URL` 设完整地址，用 `ARCADE_TOKEN` 设鉴权。运行 `ARCADE_MODEL=qwen3:8b npm run dev`，勾选助手选项后才会发送当前配置与本次输入。模型名换成已安装的名字。终端可用 `ARCADE_MODEL=qwen3:8b node arcade.mjs model '做一款月球跳箱游戏' > moon.json`。
-- **多 Agent**可用命令 `node /绝对路径/arcade.mjs mcp` 启动 [MCP stdio](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)。支持 `arcade_catalog`、`arcade_draft`、`arcade_merge` 和 `arcade_export`。最后一个工具返回完整 HTML，由调用方选择保存位置。
-- **[创作技能](SKILL.md)** 给出如何拆分策划、美术和测试工作。模型接口只接受经过校验的玩法配置。新机制需在引擎中编写规则、画面和输入。
+```sh
+node arcade.mjs create harbour examples/boat.json
+node arcade.mjs propose harbour 1 artist examples/art.json
+node arcade.mjs propose harbour 1 designer examples/rules.json
+node arcade.mjs open harbour
+node arcade.mjs review harbour artist designer
+node arcade.mjs verify harbour
+node arcade.mjs trailer harbour
+```
 
-## 验证
+`review` 同时检查字段冲突和版本是否过期。`restore harbour 1` 会从第一版创建一个新版本。`merge examples/boat.json examples/art.json examples/rules.json` 也可以一次合并，输出到终端。
 
-`sh test.sh` 会构建静态站，检查 CLI、MCP、多人改动冲突和本机模拟的模型接口。Playwright 会操作工作台、下载 HTML 并离线打开，再用真实按键和触摸让八款导出的游戏通关、重玩，同时检查四款动作游戏的失败流程。动作关测试使用三分短局。浏览器默认使用系统 Chrome，或先执行 `npx playwright install chromium`，再执行 `CHROME_CHANNEL=chromium sh test.sh`。给 `ARCADE_SCREENSHOTS` 指定一个已存在的目录可以保留截图。
+`verify` 用离线浏览器启动游戏，记录 50 个时间采样、结果与封面。`package` 验证后创建 ZIP。`trailer` 另调用 FFmpeg 把 72 帧真实操作做成 6 秒 MP4。文件保存在 `arcade-work/harbour/builds/v2/`。这些命令及 `simulate` 均可再传一份回放 JSON，例如 `[[0.4,"ArrowLeft"],[1.8,115,400]]` 表示第 0.4 秒按左键，第 1.8 秒点画面内的坐标。时间采用秒，画面采用 420 × 640 逻辑坐标。
 
-灵感来自 [OpenGame](https://github.com/nexu-io/opengame)。本版是八种原创玩法的 HTML 游戏工作台，附可供智能体编辑的配置和源码。静态版使用 `npm run build`，仅本机开发服务和 CLI 带模型接口。界面使用 GSAP、Lenis 和改编自 [React Bits](https://reactbits.dev/animations/animated-content) 的入场组件，见[组件许可](REACT-BITS-LICENSE.txt)。
+### 智能体入口
+
+- `node /绝对路径/arcade.mjs mcp` 启动 [MCP stdio](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)。15 个工具覆盖目录、指定开局、草稿、合并、导出、模拟、项目列表、创建、读取、提案、审查、恢复、验证、打包和预告片。详见 [SKILL.md](SKILL.md)。
+- 默认通过本地规则编辑。若指定 `ARCADE_MODEL`，开发服务还提供可选的模型助手。默认连接 `http://127.0.0.1:11434/v1/chat/completions`。`ARCADE_URL` 可改成支持 JSON Schema 的完整地址，`ARCADE_TOKEN` 可提供鉴权。模型只收到基础配置、明确要求和文字指令，用户写明的标题和数值优先。前端静态包不包含模型凭据。
+- 例如 `ARCADE_MODEL=local node arcade.mjs model '请做一个森林迷宫，标题《小木屋》，时限 90 秒。'`。模型名须换成实际安装的模型。本机测试使用了 DeepSeek-R1 1.5B 和 llama.cpp。
+
+## 与上游对照
+
+按 [OpenGame 2026-12-29 的 README](https://github.com/nexu-io/opengame/tree/8b497f8fa76efedcfa763bd20bb793b12366e5a9#readme) 独立实现。
+
+| 上游场景 | 本次补齐 | 当前范围 |
+| --- | --- | --- |
+| 模板和二次创作 | 8 种玩法扩到 25 种，每种 4 个可编辑开局 | 采用原创 Canvas 画面与透视投影，未提供完整 3D 编辑器 |
+| 创作、协作和素材 | 手绘图标、PNG 导入、关卡和剧情、规则、版本提案及 15 个工具 | 本地 MCP 与结构化模型配置，不含商业素材生成服务 |
+| 测试和宣传 | 三档输入模拟、浏览器试玩、封面和预告片 | 单人测试，预告为 6 秒实录，无音轨 |
+| 发布 | 保存作品、导出单文件、嵌入页、ZIP 和可选结局按钮 | 本地生成文件，不绑定外部平台，不代发广告，不承诺通过特定渠道审核 |
+
+## 复验
+
+安装系统 Google Chrome、FFmpeg 和 ffprobe 后运行 `sh test.sh`。也可先执行 `npx playwright install chromium`，再用 `CHROME_CHANNEL=chromium sh test.sh`。设置 `ARCADE_SCREENSHOTS` 可保留实测截图。
+
+测试包括 25 种游戏的离线打开、按键和触摸通关、重玩，动作类还测了失败。浏览器中的动作关使用三分短局。100 份原始配置另以每秒 60 步的实际游戏逻辑跑到结局，完整参考操作均通关，静置均失败。[逐关分数](examples/balance.csv) 同时列出了删掉一半操作后的表现。自定义关卡与速度会改变时机，原先的输入序列可能失效。
+
+界面使用 React、GSAP、Lenis 和改编自 [React Bits](https://reactbits.dev/animations/animated-content) 的入场组件，见[组件许可](REACT-BITS-LICENSE.txt)。

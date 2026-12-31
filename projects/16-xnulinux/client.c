@@ -137,6 +137,11 @@ static int storage_test(void)
     CHECK(call(201, copy, 8, 0, 0, 0) == 0);
     CHECK(call(199, copy, 0, 0, 0, 0) == 0);
     CHECK(call(3, file, 100, 8, 0, 0) == 8 && !memcmp(frame.mem+100,"paper\0\0",8));
+    CHECK(call(201, copy, DW_FILE_MAX + 1, 0, 0, 0) == 27 && frame.carry);
+    CHECK(call(201, copy, DW_FILE_MAX, 0, 0, 0) == 0);
+    CHECK(call(199, copy, -1, 2, 0, 0) == DW_FILE_MAX-1);
+    CHECK(call(3, file, 120, 8, 0, 0) == 1 && frame.mem[120] == 0);
+    CHECK(call(4, file, 56, 5, 0, 0) == 27 && frame.carry);
     CHECK(call(6, file, 0, 0, 0, 0) == 0);
     CHECK(call(6, copy, 0, 0, 0, 0) == 0);
     CHECK(call(6, file, 0, 0, 0, 0) == 9 && frame.carry);
@@ -309,5 +314,7 @@ int main(int argc, char **argv)
     }
     if (fd >= 0)
         close(fd);
+    else
+        dw_dispose(&task);
     return status;
 }

@@ -1,6 +1,51 @@
 // SPDX-License-Identifier: GPL-2.0
 /* Per-session guest storage. Names are keys, never host paths. An unlinked
    file remains usable until its last open description is closed. */
+#ifdef __KERNEL__
+#include <linux/slab.h>
+#include <linux/vmalloc.h>
+#define node_alloc(n) kvzalloc(n, GFP_KERNEL)
+#define node_free(ptr) kvfree(ptr)
+#else
+#include <stdlib.h>
+#define node_alloc(n) calloc(1, (n))
+#define node_free(ptr) free(ptr)
+#endif
+
+static void discard_node(struct dw_node *node)
+{
+    node_free(node->data);
+    memset(node,0,sizeof(*node));
+}
+
+void dw_dispose(struct dw_task *task)
+{
+    unsigned int i;
+    for (i=0; i<DW_FILES; i++) discard_node(&task->files[i]);
+}
+
+static void unlink_node(struct dw_node *node)
+{
+    node->name[0]=0;
+    if (!node->refs) discard_node(node);
+}
+
+static int ensure_space(struct dw_node *node, dw_word required)
+{
+    dw_word capacity = node->capacity ? node->capacity : 1024;
+    dw_byte *bytes;
+    if (required>DW_FILE_MAX) return D_EFBIG;
+    if (required<=node->capacity) return 0;
+    while (capacity<required) capacity*=2;
+    bytes=node_alloc(capacity);
+    if (!bytes) return D_ENOMEM;
+    if (node->size) memcpy(bytes,node->data,node->size);
+    node_free(node->data);
+    node->data=bytes;
+    node->capacity=capacity;
+    return 0;
+}
+
 enum { DW_WRITE=1, DW_RDWR=2, DW_APPEND=8, DW_CREAT=0x200, DW_TRUNC=0x400, DW_EXCL=0x800 };
 
 static int find_node(struct dw_task *task, const char *name)
@@ -37,8 +82,10 @@ static void close_file(struct dw_task *task, unsigned int fd)
 {
     struct dw_open_file *of = &task->opened[task->descriptors[fd]-1];
     task->descriptors[fd] = 0;
-    if (!--of->refs)
-        task->files[of->node].refs--;
+    if (!--of->refs) {
+        struct dw_node *node=&task->files[of->node];
+        if (!--node->refs && !node->name[0]) discard_node(node);
+    }
 }
 
 static dw_word named_file(struct dw_task *task, struct dw_frame *f, int op, dw_long *result)
@@ -51,13 +98,14 @@ static dw_word named_file(struct dw_task *task, struct dw_frame *f, int op, dw_l
     found = find_node(task, path);
     if (found < 0 && (op != 5 || !(flags & DW_CREAT))) return D_ENOENT;
     if (op == 33) return (flags & 1) ? D_EPERM : 0;  /* access: no execute */
-    if (op == 10) { task->files[found].name[0] = 0; return 0; }
+    if (op == 10) { unlink_node(&task->files[found]); return 0; }
     if (op == 128) {
         int old;
         status = filename(f, f->x[1], &target);
         if (status) return status;
         old = find_node(task, target);
-        if (old >= 0) task->files[old].name[0] = 0;
+        if (old == found) return 0;
+        if (old >= 0) unlink_node(&task->files[old]);
         memcpy(task->files[found].name, target, strlen(target)+1);
         return 0;
     }
@@ -91,6 +139,7 @@ static dw_word filesystem(struct dw_task *task, struct dw_frame *f, int op, dw_l
     struct dw_open_file *of;
     struct dw_node *node;
     void *ptr;
+    int error;
     if (op == 5 || op == 10 || op == 33 || op == 128)
         return named_file(task, f, op, result);
     if (fd >= DW_DESCRIPTORS || !task->descriptors[fd]) return D_EBADF;
@@ -129,6 +178,8 @@ static dw_word filesystem(struct dw_task *task, struct dw_frame *f, int op, dw_l
     case 201:
         if (!(of->flags & 3)) return D_EBADF;
         if (arg > DW_FILE_MAX) return D_EFBIG;
+        error=ensure_space(node, (dw_word)arg);
+        if (error) return error;
         if (arg > node->size) memset(node->data + node->size, 0, arg-node->size);
         node->size = arg;
         return 0;
@@ -147,6 +198,8 @@ static dw_word filesystem(struct dw_task *task, struct dw_frame *f, int op, dw_l
         if (size > DW_FILE_MAX - of->position) return D_EFBIG;
         ptr = guest(f, arg, size);
         if (!ptr) return D_EFAULT;
+        error=ensure_space(node, of->position+(dw_word)size);
+        if (error) return error;
         if (of->position > node->size)
             memset(node->data + node->size, 0, of->position-node->size);
         memcpy(node->data+of->position, ptr, size);

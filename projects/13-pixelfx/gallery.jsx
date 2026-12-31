@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { catalog, getEffect, paint, palettes, SIZE, spriteSheet } from './index.js'
 import { AnimatedContent, usePageScroll } from './Motion.jsx'
+import { Composer } from './Composer.jsx'
+import { atlas } from './media.js'
 import './gallery.css'
 
 const library = catalog()
@@ -51,9 +53,10 @@ function save(file, blob) {
 }
 
 function download(id, options, format) {
-  const { pixels, width, height, meta } = spriteSheet(id, options)
+  const sheet = spriteSheet(id, options)
+  const { pixels, width, height } = sheet
   if (format === 'json') {
-    save(id + '.json', new Blob([JSON.stringify(meta, null, 2)], { type: 'application/json' }))
+    save(id + '.json', new Blob([JSON.stringify(atlas(sheet, id), null, 2)], { type: 'application/json' }))
     return
   }
   const canvas = document.createElement('canvas')
@@ -116,6 +119,7 @@ function Library({ effects, current, onSelect, animated }) {
 }
 
 function Inspector({ fx, playing, toggle }) {
+  const [editing, edit] = useState(false)
   const [palette, setPalette] = useState(fx.palette)
   const [flip, setFlip] = useState(false)
   const [speed, setSpeed] = useState(1)
@@ -213,6 +217,12 @@ function Inspector({ fx, playing, toggle }) {
         </button>
         <button onClick={() => download(fx.id, { flip, palette: colors }, 'json')}>帧表 JSON</button>
       </div>
+      <button className="open-compose" onClick={() => edit(true)}>
+        编排动作与图层 ↗
+      </button>
+      {editing && (
+        <Composer fx={fx} options={{ flip, palette: colors }} close={() => edit(false)} save={save} />
+      )}
       <small>透明底 · 每行 6 帧 · {fx.fps} fps　倍速只影响预览</small>
       <a href="#library" className="return">
         返回图库 ↑

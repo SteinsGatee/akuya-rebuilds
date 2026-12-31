@@ -18,6 +18,6 @@ if [ "$(uname -s)" = Darwin ]; then
     .build/PlaybackChecks
     compile_demo App/Workspace.swift Tests/WorkspaceChecks.swift -o .build/WorkspaceChecks
     .build/WorkspaceChecks
-    compile_demo App/*.swift -o .build/RouteCastDemo
+    sh build-mac.sh
     plutil -lint App/Info.plist App/RouteCast.xcodeproj/project.pbxproj
 fi

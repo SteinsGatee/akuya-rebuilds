@@ -129,6 +129,11 @@ struct PlannerView: View {
                 .pickerStyle(.segmented)
                 .disabled(desk.inProgress)
                 searchBar
+                if desk.pins.isEmpty && desk.mode == .route {
+                    Button { sample() } label: {
+                        Label("载入江边示例路线",systemImage:"figure.walk")
+                    }.buttonStyle(.bordered)
+                }
                 map
                 metrics
                 Text(desk.message).font(.caption).foregroundStyle(.secondary).lineLimit(3)
@@ -342,6 +347,16 @@ struct PlannerView: View {
                     Text("\(desk.path.count) 个位置").font(.caption)
                 }
             }
+            if let point = desk.latest, !desk.inProgress {
+                Button("用 Apple 地图查询选点地址") {
+                    Task {
+                        do {
+                            let address = try await SearchDesk.address(point)
+                            if desk.latest == point { desk.message = address }
+                        } catch { desk.error = error.localizedDescription }
+                    }
+                }.font(.caption)
+            }
             DisclosureGroup("编辑位置与海拔",isExpanded:$expanded) {
                 LazyVStack {
                     ForEach(desk.pins.indices,id:\.self) { index in
@@ -368,6 +383,15 @@ struct PlannerView: View {
         }
     }
 
+    private func sample() {
+        desk.attempt {
+            guard let url=Bundle.main.url(forResource:"walk",withExtension:"gpx") else {
+                throw RouteError("找不到示例轨迹 walk.gpx")
+            }
+            desk.importRoute(try Route(gpx:Data(contentsOf:url)),title:"江边")
+        }
+    }
+
     private func plan() {
         let pins = desk.pins, preset = desk.preset
         search.working = true
@@ -382,7 +406,7 @@ struct PlannerView: View {
 
     private func exportRoute() {
         desk.attempt {
-            let route = try Route(waypoints:desk.effective,speed:desk.speed)
+            let route = try Route(waypoints:desk.savedPoints,speed:desk.speed)
             files.save(route.gpx(name:desk.name),as:desk.name.isEmpty ? "route.gpx" : desk.name+".gpx",type:ExportDocument.gpx)
         }
     }

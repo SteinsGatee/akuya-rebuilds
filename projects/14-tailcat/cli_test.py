@@ -5,8 +5,10 @@ import socket
 import subprocess
 import tempfile
 
+from acceptance import scenarios
+
 with tempfile.TemporaryDirectory() as td:
-    binary = str(Path(td) / "paperpipe")
+    binary = str(Path(td) / ("paperpipe.exe" if os.name == "nt" else "paperpipe"))
     subprocess.run(["go", "build", "-o", binary, "."], check=True)
     def pair(name):
         path = str(Path(td) / name)
@@ -38,4 +40,5 @@ with tempfile.TemporaryDirectory() as td:
             if listener.poll() is None:
                 listener.kill()
                 listener.wait()
+    scenarios(binary, Path(td), ak, ap, bk, bp)
 print("Two processes transferred 524295 bytes without a control server")

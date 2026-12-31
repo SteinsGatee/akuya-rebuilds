@@ -1,0 +1,96 @@
+{
+  "duration": 12.0,
+  "layout": "portrait",
+  "style": {
+    "ink": "#ffffff",
+    "accent": "#7ef7d2",
+    "paper": "#0d2424",
+    "size": 0.072,
+    "position": 0.72
+  },
+  "clips": [
+    {
+      "start": 2.0,
+      "end": 5.0,
+      "score": 0.6014,
+      "focus": 0.574,
+      "signals": {
+        "audio": 0.0,
+        "motion": 0.764,
+        "text": 0.735
+      },
+      "excerpt": "三、二、一，发射成功！",
+      "title": "发射成功！",
+      "description": "三、二、一，发射成功！",
+      "track": [
+        [
+          0.0,
+          0.4062
+        ],
+        [
+          1.0,
+          0.398
+        ],
+        [
+          2.0,
+          0.4076
+        ]
+      ]
+    },
+    {
+      "start": 7.5,
+      "end": 10.5,
+      "score": 0.265,
+      "focus": 0.42,
+      "signals": {
+        "audio": 0.0,
+        "motion": 0.458,
+        "text": 0.245
+      },
+      "excerpt": "快看，第一颗流星！",
+      "title": "第一颗流星",
+      "description": "快看，第一颗流星！",
+      "track": [
+        [
+          0.0,
+          0.3875
+        ],
+        [
+          1.0,
+          0.3999
+        ],
+        [
+          2.0,
+          0.3917
+        ]
+      ]
+    }
+  ],
+  "captions": [
+    {
+      "start": 0.0,
+      "end": 2.0,
+      "text": "今天，小火箭要去月球。\nToday, a little rocket sets out for the moon."
+    },
+    {
+      "start": 2.5,
+      "end": 4.5,
+      "text": "三、二、一，发射成功！\nThree, two, one… Liftoff!"
+    },
+    {
+      "start": 5.0,
+      "end": 7.0,
+      "text": "它飞过了大气层。\nIt flies beyond the atmosphere."
+    },
+    {
+      "start": 8.0,
+      "end": 10.0,
+      "text": "快看，第一颗流星！\nLook! Our first shooting star!"
+    },
+    {
+      "start": 10.5,
+      "end": 12.0,
+      "text": "晚安，小火箭。\nGood night, little rocket."
+    }
+  ]
+}

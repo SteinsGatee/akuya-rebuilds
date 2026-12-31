@@ -25,7 +25,61 @@ FILE_CALLS = {
 }
 
 
+def exchange(bridge, frame):
+    bridge.stdin.write(frame)
+    bridge.stdin.flush()
+    reply = bridge.stdout.read(FRAME_SIZE)
+    if len(reply) != FRAME_SIZE:
+        raise Unsupported("Darwin 调用进程未返回完整帧")
+    return reply
+
+
+def operation(bridge, number, *args, payload=b""):
+    frame = bytearray(FRAME_SIZE)
+    struct.pack_into("<8Qq", frame, 0, *args, *([0]*(8-len(args))), number)
+    frame[DATA+8:DATA+8+len(payload)] = payload
+    reply = exchange(bridge, frame)
+    result, = struct.unpack_from("<Q", reply)
+    if reply[72]:
+        raise Unsupported(f"客户文件操作 {number} 返回 Darwin 错误 {result}")
+    return result, reply[DATA+8:]
+
+
+def guest_name(name):
+    raw = name.encode("utf-8")
+    if not 0 < len(raw) < 96 or b"\0" in raw:
+        raise ValueError("客户文件名应为 1 到 95 个 UTF-8 字节")
+    return raw + b"\0"
+
+
+def put(bridge, source, guest):
+    path = Path(source)
+    if not path.is_file() or path.stat().st_size > 1 << 20:
+        raise ValueError("请选择不超过 1 MiB 的普通文件")
+    with path.open("rb") as file:
+        fd, _ = operation(bridge, 5, 8, 0xa01, payload=guest_name(guest))
+        while chunk := file.read(1016):
+            operation(bridge, 4, fd, 8, len(chunk), payload=chunk)
+        operation(bridge, 6, fd)
+
+
+def get(bridge, guest, dest):
+    fd, _ = operation(bridge, 5, 8, 0, payload=guest_name(guest))
+    content = bytearray()
+    while True:
+        count, chunk = operation(bridge, 3, fd, 8, 1016)
+        if not count:
+            break
+        content.extend(chunk[:count])
+    operation(bridge, 6, fd)
+    # The output path comes only from our command line, never from the guest.
+    with Path(dest).open("xb") as file:
+        file.write(content)
+
+
 class Guest(MacProcess):
+    # The 1 MiB line-ending conversion performs a loop for every input byte.
+    instruction_limit = 32_000_000
     supported = MacProcess.supported | FILE_CALLS.keys() | {"___error"}
 
     def __init__(self, image, bridge):
@@ -100,11 +154,7 @@ class Guest(MacProcess):
             bind(0, max(x[2] if x[1] & 1 else 0, x[3] if x[1] & 2 else 0),
                  write=bool(x[1] & 2))
         struct.pack_into("<8Qq", frame, 0, *x, number)
-        self.bridge.stdin.write(frame)
-        self.bridge.stdin.flush()
-        reply = self.bridge.stdout.read(FRAME_SIZE)
-        if len(reply) != FRAME_SIZE:
-            raise Unsupported("Darwin 调用进程未返回完整帧")
+        reply = exchange(self.bridge, frame)
         value, = struct.unpack_from("<Q", reply)
         carry, mapped_size = struct.unpack_from("<II", reply, 72)
         if number in (-10, -15) and value == 0:
@@ -126,6 +176,10 @@ class Guest(MacProcess):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", action="store_true", help="在 Linux 中使用内核模块处理调用")
+    parser.add_argument("--put", action="append", nargs=2, default=[], metavar=("HOST", "GUEST"),
+                        help="把一个指定的本地文件复制到会话")
+    parser.add_argument("--get", action="append", nargs=2, default=[], metavar=("GUEST", "HOST"),
+                        help="正常退出后取回指定文件，拒绝覆盖")
     parser.add_argument("program", type=Path)
     parser.add_argument("arguments", nargs=argparse.REMAINDER)
     args = parser.parse_args()
@@ -134,8 +188,13 @@ def main():
         binary = executable(args.program)
         image = Image(binary.read_bytes())
         with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as bridge:
+            for source, name in args.put:
+                put(bridge, source, name)
             guest = Guest(image, bridge)
             code = guest.run([binary.name, *args.arguments])
+            if not code:
+                for name, dest in args.get:
+                    get(bridge, name, dest)
             sys.stdout.buffer.write(guest.stdout)
             sys.stderr.buffer.write(guest.stderr)
         return code or bridge.returncode

@@ -1,61 +1,80 @@
-# 焰点 · 像素特效图鉴
+# 焰点 · 244 种原创像素特效与 12 套动作
 
-244 种可编程动画，分 15 类。每种都有单独绘制逻辑、24 帧和透明背景。浏览器可以逐帧看、改六种颜色、左右镜像，再下载 PNG 和 JSON。命令行与游戏运行时也能直接用。
+每个效果独立绘制，24 帧、透明背景。网页可把多种效果按时间叠加，绑到手、脚、头部或目标身上，再导出图集和动作数据。
 
-![24 个示例](examples/montage.png)
+[看图鉴](examples/gallery.png) · [打开编排器截图](examples/composer.png) · [双月斩 MP4](examples/combo.mp4) · [透明图集](examples/combo.png) · [动作帧表](examples/combo.json) · [霜花阵配方](examples/ice.fx.json)
 
-[预览图库](examples/gallery.png) · [篝火序列图](examples/hearth.png) · [配套帧表](examples/hearth.json) · [创作技能](SKILL.md)
+![双月斩](examples/combo.gif)
 
-## 打开图库
+## 在浏览器里编排
 
-需要 Node.js 22.12+。
+本目录需要 Node.js 22.12+。
 
 ```sh
 npm ci
 npm run dev
 ```
 
-打开终端显示的本机地址。搜“环星”或 `planet`，点击预览，暂停后用滑杆或左右按钮逐帧检查。手机轻点缩略图会跳到编辑区。系统打开「减少动态效果」后，初始画面暂停。`npm run build` 生成可独立托管的 `dist/`。
+1. 打开终端显示的地址，按名称或编号搜索。可以暂停、逐帧翻看、左右镜像，点六个色块改色。系统启用「减少动态效果」时默认暂停。
+2. 点「编排动作与图层」，选择「霜花阵」。时间轴里的四层分别是施法、飞行、命中和冰山。拖动滑杆看落点。也可以从当前素材开始，自己加层。
+3. 调整开始帧和结束帧、前后遮挡、锚点、起终位置、旋转角度、发光与不透明度。开始帧计入，结束帧不计入。绑定手部后，坐标以手为原点。
+4. 在需要停顿的位置点「在此帧命中」。目标会后退，镜头按命中参数短震。点「检查」看哪些帧接触边界，首尾变化是否偏大。点「配方 JSON」保留可编辑工程。
+5. 「导出图集 ZIP」包含透明 PNG、Aseprite 风格帧表、配方三份文件。「动图 GIF」适合直接预览，使用深色底。`npm run build` 生成静态站。
 
-## 直接导出
-
-图像生成核心没有第三方依赖。以下命令在本目录执行，已有同名文件会被覆盖。
+## 从命令行批量导出
 
 ```sh
 node export.mjs --list
+node export.mjs --moves
 node export.mjs hearth fire
-node export.mjs planet moon 海盐
+node export.mjs planet orbit 海盐 --flip --columns 8
+node export.mjs --group 焰火 effects
+node export.mjs --all sheets
+node export.mjs duo-slash combo --gif --mp4
+node export.mjs --act jelly jelly-attack
+node export.mjs --new rime custom.fx.json
+node export.mjs custom.fx.json my-ice --gif
+node export.mjs --all --check
 ```
 
-第二条写出 `fire.png` 和 `fire.json`。每格 48 × 48 像素，先横向读六格，再到下一行。每秒播放 18 帧。使用最近邻采样能保持像素边缘清晰。
+PNG、JSON、检查和运行时只需 Node。GIF 需要安装 npm 依赖，MP4 需要 FFmpeg 和 `libx264`。`--new` 使用新文件名，其他导出覆盖同名成品。图集第一帧位于左上角，优先横向读取。常规效果默认每行 6 格，动作配方每行 7 格。
 
-## 放进游戏
+帧表保留 `tiles`，另有逐帧 `frames`、`duration` 毫秒、`pivot`、`meta.image`、`meta.frameTags`。`meta.pixelfx` 补充帧率、循环信息、列数与锚点，动作配方另带命中时间、停顿、震动和命中时的关节坐标。可根据这些字段接入游戏引擎。项目不要求把预览角色一起放进游戏。
 
-复制 `index.js`、`raster.js` 和 `fx/`。`paint` 直接覆盖目标区域，叠到已有背景上时先画到临时画布，再调用 `drawImage`。
+## 放进自己的画面
+
+复制 `index.js`、`raster.js`、`runtime.js` 与 `fx/`。用 `frame('hearth', 7)` 取得单帧 RGBA，或用 `spriteSheet('coin')` 取得整张图。多层画面用下面的接口。
 
 ```js
-import {getEffect, paint, SIZE} from './index.js'
-
-const fx = getEffect('hearth')
-const scratch = document.createElement('canvas')
-scratch.width = scratch.height = SIZE
-const ctx = scratch.getContext('2d')
-const screen = document.querySelector('canvas').getContext('2d')
-
+import {createFrame, clearFrame, createFx, composite} from './runtime.js'
+const target = createFrame(160, 90)
+const fire = createFx('hearth', {x:80, y:57, layer:'back', light:.7, seed:42})
+const shield = createFx('bubble-ward', {x:80, y:44, angle:10, flip:true})
+const screen = document.querySelector('canvas')
+screen.width = 160
+screen.height = 90
+const ctx = screen.getContext('2d')
+let last = 0
 function draw(ms) {
-  paint(ctx, fx.id, Math.floor(ms * fx.fps / 1000), {seed: 23, flip: true})
-  screen.clearRect(0, 0, screen.canvas.width, screen.canvas.height)
-  screen.imageSmoothingEnabled = false
-  screen.drawImage(scratch, 0, 0, 144, 144)
+  const dt = last ? (ms - last) / 1000 : 0
+  last = ms
+  clearFrame(target)
+  fire.update(dt)
+  shield.update(dt)
+  fire.draw(target, 'back')
+  // 这里可以把自己的角色写到 target.pixels。
+  shield.draw(target, 'front')
+  ctx.putImageData(new ImageData(composite(target), 160, 90), 0, 0)
   requestAnimationFrame(draw)
 }
 requestAnimationFrame(draw)
 ```
 
-- `catalog()` 列出编号、名称、分类、帧数、速度、调色板和绘制函数。
-- `frame(id, index, options)` 返回 RGBA 字节。序号从 0 开始，超范围循环。`palette` 可用预设名或六个十六进制色值数组。`seed` 只影响使用随机粒子的动画。
-- `spriteSheet(id, options, columns)` 返回 `width`、`height`、`pixels` 和 `meta`。`meta.tiles` 是逐帧坐标。
-- `register` 支持新增自己的特效。示例见 [SKILL.md](SKILL.md)。
+角色动作另需 `actor.js` 和 `composition.js`。`createAct('duo-slash')` 创建双月斩，`update(dt)` 以秒推进，`seek(frame)` 精确定位。`draw(target,{body:false,target:false})` 只绘制特效。`joints` 给出当前手、肘、胸、头、腿等关节坐标，`shake` 给出画面偏移。`posedParts` 能分别取得前臂、身体和背后肢体的像素。自定义绘图可以用 `register`，见 [SKILL.md](SKILL.md)。
+
+## 目录与验证
+
+![代表效果](examples/montage.png)
 
 | 文件 | 分类 | 条数 |
 | --- | --- | ---: |
@@ -65,8 +84,14 @@ requestAnimationFrame(draw)
 | [objects](fx/objects.js) | 小动物、拾取、机械 | 48 |
 | [interface](fx/interface.js) | 表情、转场、身法 | 52 |
 
-## 验证和来源
+按 [pixelfx 2026-11-12 的公开说明](https://github.com/patch-gg/pixelfx/tree/5294518ce7c72e48b6100a744596e0acf57f2826#readme) 独立创作。
 
-`sh test.sh` 会构建网页，逐个绘制 5,856 帧，检查帧序、动画重复、镜像和图集，再由 Playwright 用桌面键盘及手机触摸测试搜索、调色、下载。默认启动系统 Google Chrome。使用 Playwright 自带浏览器时先执行 `npx playwright install chromium`，再执行 `CHROME_CHANNEL=chromium sh test.sh`。
+| 上游场景 | 本次补齐 | 当前范围 |
+| --- | --- | --- |
+| 游戏集成 | 前后分层、旋转、缩放、发光、按秒播放、单次结束 | 本版的编号、配色与调用接口独立设计 |
+| 角色表演 | 12 套专门编排的动作、关节锚点、蓄力、停顿和目标反应 | 其余 244 种都可套用通用施法动作。未逐像素映射整套自定义角色皮肤 |
+| 导出和创作 | 全库与分类导出、图层编排、GIF、MP4、Aseprite 风格 JSON、逐帧检查 | 未连接 Patch 发布，也未逐款核对第三方引擎导入器 |
 
-按 [pixelfx](https://github.com/patch-gg/pixelfx) 的可编程特效思路独立绘制，编号、内容和接口以本库为准。界面使用 React、GSAP、Lenis，入场组件改编自 [React Bits AnimatedContent](https://reactbits.dev/animations/animated-content)，见[组件许可](REACT-BITS-LICENSE.txt)。
+`sh test.sh` 构建生产站并检查原始 5,856 帧。另把 244 张序列图及配套帧表写入临时目录，校验 12 套动作的停顿和目标反应，通过手机触控测试编排、配方往返与 ZIP 下载。需 FFmpeg、ffprobe 和系统 Google Chrome。若使用 Playwright 的 Chromium，先执行 `npx playwright install chromium`，再执行 `CHROME_CHANNEL=chromium sh test.sh`。
+
+界面使用 React、GSAP、Lenis 和改编自 [React Bits](https://reactbits.dev/animations/animated-content) 的入场组件，见[组件许可](REACT-BITS-LICENSE.txt)。

@@ -101,7 +101,7 @@ sh test.sh
 | --- | --- | --- | --- |
 | 后台 macOS 与应用服务 | 接入自有 Mac，按白名单列出和启动真实应用 | Swift 服务编译成功，通过本机的 OpenSSH 和临时密钥连接离屏 AppKit | 未自带 macOS 虚拟机安装器、恢复流程或 GPU 虚拟化 |
 | 独立窗口 | 应用库、多窗口选择、窗口缩放、全屏、最小化暂停、静帧省流 | 原生离屏计数器、Tk 客户端、缩放后的坐标转换 | 未捕获个人桌面，跨物理设备的真实窗口帧率与兼容性待测 |
-| 桌面集成 | 点击、拖动、滚轮、Unicode、常见快捷键、双向按需文字、Windows 快捷方式 | 示例帧经过 OpenSSH 往返，中文和点击均正确传回 | 不提供整桌面模式、文件拖放、驱动器映射或完整系统菜单 |
-| Windows 独立运行 | 保留 ARM64 指令仿真、动态导入，新增可扩展系统函数分派 | Apple Clang 的命令行、消息框程序和第 16 项的三个客户程序 | 没有完整 AppKit、图形栈或 Intel 指令翻译，复杂 App 需连接 Mac |
+| 桌面集成 | 点击、拖动、滚轮、Unicode、常见快捷键、双向按需文字、Windows 快捷方式 | 示例帧经过 OpenSSH 往返，中文和点击正确传回。Windows 测试机实际生成并读回临时快捷方式 | 不提供整桌面模式、文件拖放、驱动器映射或完整系统菜单 |
+| Windows 独立运行 | 保留 ARM64 指令仿真、动态导入，新增可扩展系统函数分派 | Apple Clang 的命令行、消息框程序和第 16 项的四个客户程序 | 没有完整 AppKit、图形栈或 Intel 指令翻译，复杂 App 需连接 Mac |
 
 接口参考 [单窗口过滤器](https://developer.apple.com/documentation/screencapturekit/sccontentfilter/init%28desktopindependentwindow%3A%29)、[屏幕截图接口](https://developer.apple.com/documentation/screencapturekit/scscreenshotmanager)、[进程事件投递](https://developer.apple.com/documentation/coregraphics/cgevent/posttopid%28_%3A%29) 和 [OpenSSH](https://man.openbsd.org/ssh)。

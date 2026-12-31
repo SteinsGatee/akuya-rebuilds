@@ -4,6 +4,8 @@ import { arcade, brief, limits, modes, preset, remix, themes, validate } from '.
 import { playable } from './portable.js'
 import engine from './engine.js?raw'
 import { AnimatedContent, usePageScroll } from './Motion.jsx'
+import { ProjectPanel } from './ProjectPanel.jsx'
+import album from './cards.png'
 import './studio.css'
 
 const key = 'lode-arcade.draft'
@@ -16,88 +18,19 @@ function save(name, type, content) {
   setTimeout(() => URL.revokeObjectURL(a.href), 3000)
 }
 
-function Icon({ name }) {
-  const art = {
-    boat: (
-      <>
-        <path d="M4 36H52L43 46H13Z" fill="#fc8562" />
-        <path d="M26 10V32H9Z" fill="#fff7dc" />
-        <path d="M30 14V32H47Z" fill="#6de1ef" />
-        <path d="M30 8L44 11 30 15Z" fill="#ffcf6b" />
-      </>
-    ),
-    runner: (
-      <>
-        <rect x="16" y="8" width="30" height="23" rx="8" fill="#fff3de" />
-        <rect x="22" y="13" width="25" height="12" rx="5" fill="#23243d" />
-        <path d="M29 17V21M38 17V21" stroke="#70fade" strokeWidth="3" />
-        <path d="M24 34L16 44M32 34L40 44" stroke="#ffd380" strokeWidth="7" />
-        <path d="M8 30L23 34" stroke="#ff8d87" strokeWidth="5" />
-      </>
-    ),
-    orbit: (
-      <>
-        <circle cx="28" cy="28" r="15" fill="#bd9af7" />
-        <ellipse
-          cx="28"
-          cy="28"
-          rx="25"
-          ry="7"
-          transform="rotate(-25 28 28)"
-          stroke="#ffdc82"
-          strokeWidth="3"
-          fill="none"
-        />
-        <circle cx="40" cy="9" r="3" fill="#fff" />
-      </>
-    ),
-    tap: (
-      <>
-        <path d="M28 5 35 19 51 22 39 33 42 48 28 41 14 48 17 33 5 22 21 19Z" fill="#ffcf67" />
-        <circle cx="24" cy="22" r="3" fill="#fff" />
-      </>
-    ),
-    flower: (
-      <>
-        {Array.from({ length: 6 }, (_, i) => (
-          <circle key={i} transform={'rotate(' + i * 60 + ' 28 28)'} cx="28" cy="15" r="8" fill="#9df4d4" />
-        ))}
-        <circle cx="28" cy="28" r="9" fill="#ffcf67" />
-      </>
-    ),
-    cards: (
-      <>
-        <rect x="8" y="11" width="26" height="35" rx="4" fill="#f57c72" transform="rotate(-14 21 28)" />
-        <g transform="rotate(12 34 28)">
-          <rect x="21" y="10" width="26" height="35" rx="4" fill="#fff3dd" />
-          <path d="M34 17 41 27 34 37 27 27Z" fill="#d96363" />
-        </g>
-      </>
-    ),
-    maze: (
-      <>
-        <path
-          d="M11 44V11H45V44H23V23H34"
-          stroke="#85b7ff"
-          strokeWidth="6"
-          strokeLinejoin="round"
-          fill="none"
-        />
-        <circle cx="34" cy="23" r="5" fill="#ffd875" />
-      </>
-    ),
-    pipes: (
-      <>
-        <path d="M6 18H23V39H41V13" stroke="#cf9af7" strokeWidth="8" fill="none" strokeLinejoin="round" />
-        <circle cx="23" cy="39" r="6" fill="#ffdd78" />
-        <circle cx="41" cy="12" r="5" fill="#f8e9ff" />
-      </>
-    ),
-  }
+const order = Object.keys(modes).sort()
+const pageSize = 8
+function Icon({ id }) {
+  const i = order.indexOf(id)
   return (
-    <svg width="49" height="49" viewBox="0 0 56 56" aria-hidden="true">
-      {art[name]}
-    </svg>
+    <span
+      className="scene-art"
+      aria-hidden="true"
+      style={{
+        backgroundImage: 'url(' + album + ')',
+        backgroundPosition: (i % 5) * 25 + '% ' + Math.floor(i / 5) * 25 + '%',
+      }}
+    />
   )
 }
 
@@ -163,6 +96,12 @@ function App() {
   const [busy, setBusy] = useState(false)
   const [model, setModel] = useState(false)
   const [available, setAvailable] = useState(false)
+  const [panel, show] = useState(false)
+  const [page, go] = useState(0)
+  const [search, find] = useState('')
+  const matches = Object.entries(modes).filter(([id, m]) =>
+    (id + ' ' + m.name + ' ' + m.title).includes(search.trim().toLowerCase()),
+  )
   const file = useRef(null)
   const preview = useRef(null)
   const game = playable(spec, engine)
@@ -176,6 +115,10 @@ function App() {
         .then((data) => setAvailable(data.available))
   }, [])
   function apply(next) {
+    if (spec.mode !== next.mode) {
+      find('')
+      go(Math.floor(Object.keys(modes).indexOf(next.mode) / pageSize))
+    }
     setError('')
     setMessage('')
     if (JSON.stringify(next) !== JSON.stringify(spec))
@@ -250,6 +193,9 @@ function App() {
           小游坊 <span>LODE ARCADE</span>
         </div>
         <div className="files">
+          <button className="panel-open" disabled={busy} onClick={() => show(true)}>
+            项目工坊
+          </button>
           <input ref={file} type="file" hidden accept=".json" onChange={load} />
           <button disabled={busy} onClick={() => file.current.click()}>
             导入
@@ -270,17 +216,46 @@ function App() {
       <main>
         <section className="templates">
           <h2>
-            选择玩法 <small>{Object.keys(modes).length} 款</small>
+            25 种玩法{' '}
+            <button className="library-open" onClick={() => show('library')}>
+              100 个开局 ↗
+            </button>
           </h2>
-          <AnimatedContent className="rack" stagger={0.024}>
-            {Object.entries(modes).map(([id, m]) => (
+          <div className="filter">
+            <input
+              aria-label="搜索玩法"
+              type="search"
+              value={search}
+              placeholder="搜索玩法"
+              onChange={(e) => {
+                find(e.target.value)
+                go(0)
+              }}
+            />
+            <button aria-label="前一组" disabled={!page} onClick={() => go(page - 1)}>
+              ‹
+            </button>
+            <small>
+              {page + 1}/{Math.max(1, Math.ceil(matches.length / pageSize))}
+            </small>
+            <button
+              aria-label="后一组"
+              disabled={(page + 1) * pageSize >= matches.length}
+              onClick={() => go(page + 1)}
+            >
+              ›
+            </button>
+          </div>
+          {!matches.length && <p>没有匹配的玩法</p>}
+          <AnimatedContent key={page} className="rack" stagger={0.024}>
+            {matches.slice(page * pageSize, (page + 1) * pageSize).map(([id, m]) => (
               <button
                 key={id}
                 disabled={busy}
                 aria-pressed={id === spec.mode}
                 onClick={() => apply(preset(id))}
               >
-                <Icon name={m.icon} />
+                <Icon id={id} />
                 {m.name}
               </button>
             ))}
@@ -388,6 +363,16 @@ function App() {
           </button>
         </section>
       </main>
+      {panel && (
+        <ProjectPanel
+          initial={panel === 'library' ? 5 : 0}
+          spec={spec}
+          apply={apply}
+          engine={engine}
+          save={save}
+          close={() => show(false)}
+        />
+      )}
     </>
   )
 }

@@ -1,12 +1,13 @@
-"""Package the four Vite apps as self-contained HTML, plus eight exported games.
+"""Package the four Vite apps as self-contained HTML, plus 100 playable editions.
 
 Run from the root after npm ci in each project. No dev server, external bundler
 or extra Python packages are needed. All web libraries stay with their notices.
 """
 
 import json
+import csv
 import subprocess
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -38,12 +39,15 @@ process.stdout.write(html)
 """
 ARCADE = """
 import {readFile} from 'node:fs/promises'
-import {modes,preset} from './design.js'
+import {modes} from './design.js'
+import {library} from './catalog.js'
 import {playable} from './portable.js'
 const source=await readFile('engine.js','utf8')
-process.stdout.write(JSON.stringify(Object.fromEntries(
-  Object.keys(modes).map(id=>[id, playable(preset(id),source)])
-)))
+process.stdout.write(JSON.stringify(library().map(({id,title,description,spec})=>{
+  const [name,index]=id.split('.')
+  const file=index==='0'?name:name+'-'+(Number(index)+1)
+  return [file,modes[name].name,title,description,playable(spec,source)]
+})))
 """
 
 
@@ -82,8 +86,9 @@ def package():
             """周榜重写实验室 · 解压后，用近期版本的 Chrome 打开 HTML 文件。
 
 04-Pitboard          查看社区记录，按显卡、项目和开发阶段筛选。联网时可手动刷新。
-09-Arcade            编辑游戏并导出 HTML。games 文件夹里还有八个能单独玩的成品。
-13-PixelFX           预览 244 种像素动画，改颜色，导出精灵图。
+09-Arcade            从 25 种玩法、100 个开局中选择并改编。games 文件夹里有 100 个可单独运行的 HTML。
+                     每种玩法的默认关卡无编号，另外三个文件以 -2、-3、-4 区分。game-list.csv 有名称和目标。
+13-PixelFX           预览 244 种像素特效，在时间轴编排动作，导出精灵图与动图。
 20-Lantern           修改灯塔故事的角色和分镜。需 WebGL 2，导出视频需要浏览器支持 H.264 编码。
 
 编辑器和游戏都在本地运行。源代码、作者说明、依赖和测试见
@@ -98,8 +103,14 @@ https://github.com/SteinsGatee/akuya-rebuilds
             licenses.update(notices(root))
             print(name, len(html), flush=True)
         games = json.loads(run_js(ROOT / "projects/09-opengame", ARCADE))
-        for game, html in games.items():
-            put(f"games/{game}.html", html)
+        index = StringIO()
+        writer = csv.writer(index)
+        writer.writerow(["文件","玩法","名称","目标"])
+        for game, mode, title, description, html in games:
+            filename = f"games/{game}.html"
+            put(filename, html)
+            writer.writerow([filename,mode,title,description])
+        put("game-list.csv",index.getvalue().encode("utf-8-sig"))
         put("THIRD-PARTY.txt", "\n\n".join(sorted(licenses)))
     return result.getvalue()
 

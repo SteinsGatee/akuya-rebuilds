@@ -33,6 +33,7 @@ def signed(value, bits=64):
 
 class MacProcess:
     supported = SUPPORTED
+    instruction_limit = 2_000_000
 
     def __init__(self, image, stdin=b"", alert=None):
         self.cpu = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
@@ -253,10 +254,10 @@ class MacProcess:
             self.cpu.reg_write(UC_ARM64_REG_X0 + i, value)
         self.cpu.reg_write(UC_ARM64_REG_SP, STACK + (1 << 20) - 16)
         self.cpu.reg_write(UC_ARM64_REG_LR, RETURN)
-        self.cpu.emu_start(self.entry, RETURN, count=2_000_000)
+        self.cpu.emu_start(self.entry, RETURN, count=self.instruction_limit)
         if self.status is None:
             if self.cpu.reg_read(UC_ARM64_REG_PC) != RETURN:
-                raise Unsupported("运行超过 200 万条指令")
+                raise Unsupported(f"运行超过 {self.instruction_limit // 10000} 万条指令")
             self.status = self.cpu.reg_read(UC_ARM64_REG_X0) & 255
         return self.status
 

@@ -1,12 +1,15 @@
+import { boards, story } from './workshop.js'
+import { createGameplay } from './gameplay.js'
 import { validate, modes, themes } from './design.js'
 
 // The same offline document is used by the sandboxed preview and every export.
 export function playable(spec, engine) {
   const settings = validate(spec)
-  const data = JSON.stringify([settings, modes[settings.mode], themes[settings.theme]]).replaceAll(
-    '<',
-    '\\u003c',
-  )
+  const palette = { ...themes[settings.theme] }
+  if (settings.accent) palette.accent = settings.accent
+  const layout =
+    settings.mode === 'story' ? settings.dialogue || story : settings.board || boards[settings.mode] || null
+  const data = JSON.stringify([settings, modes[settings.mode], palette, layout]).replaceAll('<', '\\u003c')
   return `<!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -40,17 +43,27 @@ footer{bottom:3%;font-size:3.2cqw;color:#fffde8}
 #moves button{width:14cqw;height:12cqw;font-size:6cqw}
 #stage[data-state=paused] canvas,#stage[data-state=lost] canvas{opacity:.52}
 #stage[data-state=ready] #title{top:9%}
+#cta{display:block;color:var(--accent);text-align:center;margin-top:3cqw;font-weight:700;font-size:3.9cqw}
+body.wide{background:linear-gradient(125deg,${palette.sky},${palette.sea});min-height:100svh}
+body.wide main{box-shadow:0 0 100px #10132266}
+@media(min-aspect-ratio:4/3){
+ body.wide main{width:min(57svh,42vw);overflow:visible}
+ body.wide #title,body.wide header{left:-91%;right:106%;top:24%;flex-wrap:wrap}
+ body.wide #start,body.wide footer{left:106%;right:-91%;top:37%;bottom:auto;flex-wrap:wrap;justify-content:center}
+ body.wide #prompt{font-size:4.1cqw}
+ body.wide #how{flex-basis:100%;text-align:center;margin-bottom:4cqw}
+}
 </style></head>
 <body><main id="stage" data-state="ready">
 <canvas tabindex="0" width="840" height="1280" aria-label="游戏画面"></canvas>
 <header hidden><b id="score" aria-live="polite"></b><b id="hearts"></b><b id="time"></b><button id="pause">暂停</button></header>
 <section id="title"><small id="stamp"></small><h1></h1></section>
-<section id="start"><p id="prompt"></p><button id="play">开始游戏</button></section>
+<section id="start"><p id="prompt"></p><button id="play">开始游戏</button><a id="cta" hidden target="_blank" rel="noopener noreferrer"></a></section>
 <div id="moves" hidden><button data-step="3" aria-label="向左">←</button><button data-step="0" aria-label="向上">↑</button><button data-step="2" aria-label="向下">↓</button><button data-step="1" aria-label="向右">→</button></div>
 <footer hidden><span id="how"></span><button id="hint" hidden>提示</button><button id="reset">重玩</button></footer>
 </main>
 <script>
-${engine}
-launch(...${data})
+${engine.replace('export function launch', 'function launch')}
+launch(...${data}, (${createGameplay.toString()}))
 </script></body></html>`
 }

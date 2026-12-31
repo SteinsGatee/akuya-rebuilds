@@ -65,6 +65,13 @@ import RouteKit
         precondition(desk.pins.count == 4 && desk.pins.last == a)
         try desk.merge(restored.library.backup())
         precondition(desk.library.items.count == 1)
+        let demo = try Data(contentsOf:URL(fileURLWithPath:"examples/library.json"))
+        try desk.merge(demo)
+        try desk.merge(demo)
+        precondition(desk.library.search("",group:"离线回归").count == 2)
+        try desk.handle(.favorite("虚构四边路线"))
+        precondition(desk.run?.playing == true && desk.pins.count == 4)
+        desk.stop()
         desk.port = "0"
         do { try desk.setUDP(true); fatalError("invalid port accepted") } catch {}
         print("Workspace editing, storage, deep link actions, simulated packets, hot updates and drawn tracks verified")

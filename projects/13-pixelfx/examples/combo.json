@@ -1,0 +1,1654 @@
+{
+  "id": "双月斩",
+  "width": 672,
+  "height": 384,
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 96,
+      "y": 0,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 192,
+      "y": 0,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 288,
+      "y": 0,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 384,
+      "y": 0,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 480,
+      "y": 0,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 576,
+      "y": 0,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 0,
+      "y": 64,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 96,
+      "y": 64,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 192,
+      "y": 64,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 288,
+      "y": 64,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 384,
+      "y": 64,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 480,
+      "y": 64,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 576,
+      "y": 64,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 0,
+      "y": 128,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 96,
+      "y": 128,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 192,
+      "y": 128,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 288,
+      "y": 128,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 384,
+      "y": 128,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 480,
+      "y": 128,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 576,
+      "y": 128,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 0,
+      "y": 192,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 96,
+      "y": 192,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 192,
+      "y": 192,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 288,
+      "y": 192,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 384,
+      "y": 192,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 480,
+      "y": 192,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 576,
+      "y": 192,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 0,
+      "y": 256,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 96,
+      "y": 256,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 192,
+      "y": 256,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 288,
+      "y": 256,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 384,
+      "y": 256,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 480,
+      "y": 256,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 576,
+      "y": 256,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 0,
+      "y": 320,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 96,
+      "y": 320,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 192,
+      "y": 320,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 288,
+      "y": 320,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 384,
+      "y": 320,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 480,
+      "y": 320,
+      "w": 96,
+      "h": 64
+    },
+    {
+      "x": 576,
+      "y": 320,
+      "w": 96,
+      "h": 64
+    }
+  ],
+  "fps": 24,
+  "columns": 7,
+  "loop": true,
+  "pivot": [
+    48,
+    32
+  ],
+  "act": {
+    "action": "sweep",
+    "hits": [
+      {
+        "at": 12,
+        "freeze": 3,
+        "shake": 2,
+        "push": 7
+      },
+      {
+        "at": 25,
+        "freeze": 3,
+        "shake": 2,
+        "push": 7
+      }
+    ],
+    "poses": [
+      {
+        "hips": [
+          35.328,
+          39.56,
+          0
+        ],
+        "chest": [
+          38.98862978768221,
+          31.338090881216594,
+          0
+        ],
+        "head": [
+          40.87106853198907,
+          24.59595291363299,
+          0
+        ],
+        "elbow": [
+          46.9535330430933,
+          30.589548209125187,
+          0
+        ],
+        "hand": [
+          53.95069671161651,
+          30.788798292936665,
+          0
+        ],
+        "rearElbow": [
+          34.99281012907718,
+          36.85416615646365,
+          1.6144159357841157
+        ],
+        "rearHand": [
+          39.06140619379088,
+          40.94615631683864,
+          -0.02940357668993343
+        ],
+        "knee": [
+          39.10392234629903,
+          44.22287576874183,
+          0
+        ],
+        "foot": [
+          42.888000000000005,
+          50.56,
+          0
+        ],
+        "rearKnee": [
+          32.17518333007616,
+          44.53422543533025,
+          1.1475314219505701
+        ],
+        "rearFoot": [
+          28.488000000000003,
+          51.56,
+          -2
+        ]
+      },
+      {
+        "hips": [
+          35.328,
+          39.56,
+          0
+        ],
+        "chest": [
+          38.98862978768221,
+          31.338090881216594,
+          0
+        ],
+        "head": [
+          40.87106853198907,
+          24.59595291363299,
+          0
+        ],
+        "elbow": [
+          46.9535330430933,
+          30.589548209125187,
+          0
+        ],
+        "hand": [
+          53.95069671161651,
+          30.788798292936665,
+          0
+        ],
+        "rearElbow": [
+          34.99281012907718,
+          36.85416615646365,
+          1.6144159357841157
+        ],
+        "rearHand": [
+          39.06140619379088,
+          40.94615631683864,
+          -0.02940357668993343
+        ],
+        "knee": [
+          39.10392234629903,
+          44.22287576874183,
+          0
+        ],
+        "foot": [
+          42.888000000000005,
+          50.56,
+          0
+        ],
+        "rearKnee": [
+          32.17518333007616,
+          44.53422543533025,
+          1.1475314219505701
+        ],
+        "rearFoot": [
+          28.488000000000003,
+          51.56,
+          -2
+        ]
+      }
+    ]
+  },
+  "frames": [
+    {
+      "filename": "双月斩-000",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-001",
+      "frame": {
+        "x": 96,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-002",
+      "frame": {
+        "x": 192,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-003",
+      "frame": {
+        "x": 288,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-004",
+      "frame": {
+        "x": 384,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-005",
+      "frame": {
+        "x": 480,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-006",
+      "frame": {
+        "x": 576,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-007",
+      "frame": {
+        "x": 0,
+        "y": 64,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-008",
+      "frame": {
+        "x": 96,
+        "y": 64,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-009",
+      "frame": {
+        "x": 192,
+        "y": 64,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-010",
+      "frame": {
+        "x": 288,
+        "y": 64,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-011",
+      "frame": {
+        "x": 384,
+        "y": 64,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-012",
+      "frame": {
+        "x": 480,
+        "y": 64,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-013",
+      "frame": {
+        "x": 576,
+        "y": 64,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-014",
+      "frame": {
+        "x": 0,
+        "y": 128,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-015",
+      "frame": {
+        "x": 96,
+        "y": 128,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-016",
+      "frame": {
+        "x": 192,
+        "y": 128,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-017",
+      "frame": {
+        "x": 288,
+        "y": 128,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-018",
+      "frame": {
+        "x": 384,
+        "y": 128,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-019",
+      "frame": {
+        "x": 480,
+        "y": 128,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-020",
+      "frame": {
+        "x": 576,
+        "y": 128,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-021",
+      "frame": {
+        "x": 0,
+        "y": 192,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-022",
+      "frame": {
+        "x": 96,
+        "y": 192,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-023",
+      "frame": {
+        "x": 192,
+        "y": 192,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-024",
+      "frame": {
+        "x": 288,
+        "y": 192,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-025",
+      "frame": {
+        "x": 384,
+        "y": 192,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-026",
+      "frame": {
+        "x": 480,
+        "y": 192,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-027",
+      "frame": {
+        "x": 576,
+        "y": 192,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-028",
+      "frame": {
+        "x": 0,
+        "y": 256,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-029",
+      "frame": {
+        "x": 96,
+        "y": 256,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-030",
+      "frame": {
+        "x": 192,
+        "y": 256,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-031",
+      "frame": {
+        "x": 288,
+        "y": 256,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-032",
+      "frame": {
+        "x": 384,
+        "y": 256,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-033",
+      "frame": {
+        "x": 480,
+        "y": 256,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-034",
+      "frame": {
+        "x": 576,
+        "y": 256,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-035",
+      "frame": {
+        "x": 0,
+        "y": 320,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-036",
+      "frame": {
+        "x": 96,
+        "y": 320,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-037",
+      "frame": {
+        "x": 192,
+        "y": 320,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-038",
+      "frame": {
+        "x": 288,
+        "y": 320,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-039",
+      "frame": {
+        "x": 384,
+        "y": 320,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    },
+    {
+      "filename": "双月斩-040",
+      "frame": {
+        "x": 480,
+        "y": 320,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 41
+    },
+    {
+      "filename": "双月斩-041",
+      "frame": {
+        "x": 576,
+        "y": 320,
+        "w": 96,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 64
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "duration": 42
+    }
+  ],
+  "meta": {
+    "app": "Ember FX",
+    "version": "2",
+    "image": "combo.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 672,
+      "h": 384
+    },
+    "scale": "1",
+    "frameTags": [
+      {
+        "name": "双月斩",
+        "from": 0,
+        "to": 41,
+        "direction": "forward"
+      }
+    ],
+    "pixelfx": {
+      "fps": 24,
+      "loop": true,
+      "columns": 7,
+      "pivot": {
+        "x": 48,
+        "y": 32
+      },
+      "act": {
+        "action": "sweep",
+        "hits": [
+          {
+            "at": 12,
+            "freeze": 3,
+            "shake": 2,
+            "push": 7
+          },
+          {
+            "at": 25,
+            "freeze": 3,
+            "shake": 2,
+            "push": 7
+          }
+        ],
+        "poses": [
+          {
+            "hips": [
+              35.328,
+              39.56,
+              0
+            ],
+            "chest": [
+              38.98862978768221,
+              31.338090881216594,
+              0
+            ],
+            "head": [
+              40.87106853198907,
+              24.59595291363299,
+              0
+            ],
+            "elbow": [
+              46.9535330430933,
+              30.589548209125187,
+              0
+            ],
+            "hand": [
+              53.95069671161651,
+              30.788798292936665,
+              0
+            ],
+            "rearElbow": [
+              34.99281012907718,
+              36.85416615646365,
+              1.6144159357841157
+            ],
+            "rearHand": [
+              39.06140619379088,
+              40.94615631683864,
+              -0.02940357668993343
+            ],
+            "knee": [
+              39.10392234629903,
+              44.22287576874183,
+              0
+            ],
+            "foot": [
+              42.888000000000005,
+              50.56,
+              0
+            ],
+            "rearKnee": [
+              32.17518333007616,
+              44.53422543533025,
+              1.1475314219505701
+            ],
+            "rearFoot": [
+              28.488000000000003,
+              51.56,
+              -2
+            ]
+          },
+          {
+            "hips": [
+              35.328,
+              39.56,
+              0
+            ],
+            "chest": [
+              38.98862978768221,
+              31.338090881216594,
+              0
+            ],
+            "head": [
+              40.87106853198907,
+              24.59595291363299,
+              0
+            ],
+            "elbow": [
+              46.9535330430933,
+              30.589548209125187,
+              0
+            ],
+            "hand": [
+              53.95069671161651,
+              30.788798292936665,
+              0
+            ],
+            "rearElbow": [
+              34.99281012907718,
+              36.85416615646365,
+              1.6144159357841157
+            ],
+            "rearHand": [
+              39.06140619379088,
+              40.94615631683864,
+              -0.02940357668993343
+            ],
+            "knee": [
+              39.10392234629903,
+              44.22287576874183,
+              0
+            ],
+            "foot": [
+              42.888000000000005,
+              50.56,
+              0
+            ],
+            "rearKnee": [
+              32.17518333007616,
+              44.53422543533025,
+              1.1475314219505701
+            ],
+            "rearFoot": [
+              28.488000000000003,
+              51.56,
+              -2
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

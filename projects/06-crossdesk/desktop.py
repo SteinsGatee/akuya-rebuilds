@@ -1,6 +1,8 @@
 """Two interchangeable sources: a local practice canvas and the primary display."""
 
+from functools import lru_cache
 from io import BytesIO
+from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -25,10 +27,23 @@ KEYS = {
 BUTTONS = {0: "left", 1: "middle", 2: "right"}
 
 
-def encode(image):
+@lru_cache(maxsize=8)
+def practice_font(size, unicode):
+    if unicode:
+        for family in (
+            "/System/Library/Fonts/Hiragino Sans GB.ttc",
+            "C:/Windows/Fonts/msyh.ttc",
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        ):
+            if Path(family).is_file():
+                return ImageFont.truetype(family, size)
+    return ImageFont.load_default(size)
+
+
+def encode(image, quality=78):
     image.thumbnail((1600, 1000), Image.Resampling.BILINEAR)
     output = BytesIO()
-    image.save(output, format="JPEG", quality=78)
+    image.save(output, format="JPEG", quality=quality)
     return output.getvalue()
 
 
@@ -44,8 +59,20 @@ class Practice:
         self.scroll = 0
         self.pressed = set()
 
-    def frame(self):
-        image = Image.new("RGB", (self.width, self.height), "#b7ccc1")
+    displays = ((1024, 640), (1280, 720))
+    index = 0
+
+    def select(self, index):
+        self.index = index
+        self.width, self.height = self.displays[index]
+
+    def frame(self, quality=78):
+        return encode(self.image(), quality)
+
+    def image(self):
+        image = Image.new(
+            "RGB", (self.width, self.height), "#b7ccc1" if self.index == 0 else "#c8bbd7"
+        )
         d = ImageDraw.Draw(image)
         ink = "#142f2f"
         for x in range(0, 1024, 32):
@@ -57,13 +84,17 @@ class Practice:
             d.ellipse((133 + i * 24, 108, 147 + i * 24, 122), fill=color)
 
         def text(x, y, label, size, fill=ink):
-            d.text((x, y), label, fill, font=ImageFont.load_default(size))
+            d.text((x, y), label, fill, font=practice_font(size, not label.isascii()))
 
-        text(230, 103, "Practice desktop", 21)
+        text(230, 103, f"Practice desktop  /  {self.index + 1}", 21)
         text(153, 195, "Hello, remote.", 54)
         text(155, 282, "Click here or type something", 25)
         d.rounded_rectangle((153, 339, 865, 413), radius=8, fill="#e0ece5")
-        text(176, 356, self.typed[-32:] or "_", 29)
+        display = self.typed[-42:] or "_"
+        font = practice_font(29, not display.isascii())
+        while len(display) > 1 and d.textlength(display, font=font) > 661:
+            display = display[1:]
+        text(176, 356, display, 29)
         text(
             155,
             461,
@@ -77,7 +108,10 @@ class Practice:
             outline=ink,
             width=2,
         )
-        return encode(image)
+        return image
+
+    def type_text(self, text):
+        self.typed = (self.typed + text)[-48:]
 
     def move(self, x, y):
         self.xy = x, y
@@ -102,12 +136,13 @@ class Practice:
 
 
 class Desktop:
-    def __init__(self, control):
+    def __init__(self, control, monitors=False):
         import mss
 
         self.capture = mss.mss()
-        self.screen = self.capture.monitors[1]
-        self.width, self.height = self.screen["width"], self.screen["height"]
+        self.sources = self.capture.monitors[1:] if monitors else self.capture.monitors[1:2]
+        self.displays = [(s["width"], s["height"]) for s in self.sources]
+        self.select(0)
         if control:
             from pynput import keyboard, mouse
 
@@ -115,9 +150,20 @@ class Desktop:
             self.buttons = {i: getattr(mouse.Button, key) for i, key in BUTTONS.items()}
             self.keys = {k: getattr(keyboard.Key, value) for k, value in KEYS.items()}
 
-    def frame(self):
+    def select(self, index):
+        self.index = index
+        self.screen = self.sources[index]
+        self.width, self.height = self.displays[index]
+
+    def image(self):
         screen = self.capture.grab(self.screen)
-        return encode(Image.frombytes("RGB", screen.size, screen.rgb))
+        return Image.frombytes("RGB", screen.size, screen.rgb)
+
+    def frame(self, quality=78):
+        return encode(self.image(), quality)
+
+    def type_text(self, text):
+        self.kbd.type(text)
 
     def move(self, x, y):
         self.mouse.position = (self.screen["left"] + x, self.screen["top"] + y)
@@ -158,6 +204,10 @@ class Controls:
             x, y = msg.get("x"), msg.get("y")
             if all(type(v) in (int, float) and 0 <= v <= 1 for v in (x, y)):
                 self.desk.move(round(x * (self.desk.width - 1)), round(y * (self.desk.height - 1)))
+        elif kind == "text":
+            text = msg.get("text")
+            if isinstance(text, str) and text.isprintable() and len(text) <= 256:
+                self.desk.type_text(text)
         elif kind == "wheel":
             delta = msg.get("delta")
             if type(delta) is int and 0 < abs(delta) <= 5:

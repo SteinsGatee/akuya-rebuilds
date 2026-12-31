@@ -47,6 +47,7 @@ static int dw_open(struct inode *inode, struct file *file)
 static int dw_release(struct inode *inode, struct file *file)
 {
     struct session *s = file->private_data;
+    dw_dispose(&s->task);
     vfree(s->shared);
     kvfree(s);
     return 0;

@@ -1,3 +1,4 @@
+import { extraFields, validateContent, levelGoal } from './workshop.js'
 export const modes = {
   catch: {
     name: '接住星星',
@@ -73,6 +74,153 @@ export const modes = {
   },
 }
 
+const solo = '轻点画面或按空格'
+const arrows = '点选位置或按方向键'
+const cells = '触摸或方向键选择，空格确认'
+const more = [
+  [
+    'stack',
+    '叠高楼',
+    '海边旅店',
+    'dawn',
+    7,
+    '把移动中的楼层稳稳叠上去。重叠太少会丢失机会。',
+    solo,
+    'blocks',
+    1.95,
+  ],
+  ['channel', '立体飞行', '云顶快线', 'violet', 7, '沿透视航道飞行，切入金色方门。', arrows, 'plane', 1.75],
+  [
+    'glider',
+    '气球滑翔',
+    '薄荷信风',
+    'mint',
+    6,
+    '点一下给气球升力，飞过彩色浮标间的缝隙。',
+    solo,
+    'balloon',
+    1.95,
+  ],
+  ['aim', '灯塔射线', '北岸守夜', 'tide', 6, '瞄准移动的发光核心发射信号。', solo, 'target', 2.25],
+  [
+    'rebound',
+    '弹球回收',
+    '冰川弹球',
+    'tide',
+    5,
+    '移动挡板接住每次下落的光球。',
+    '拖动挡板或按左右键',
+    'bat',
+    3.15,
+  ],
+  [
+    'balance',
+    '重力平衡',
+    '玻璃山脊',
+    'mint',
+    9,
+    '左右调节平台，让金球留在白线之间。每稳住一秒得一分。',
+    arrows,
+    'scale',
+    1.3,
+  ],
+  [
+    'tower',
+    '三线守护',
+    '守灯人',
+    'dawn',
+    8,
+    '把流动的炮塔对准进攻的飞石，自动拦截。',
+    '点一条轨道或按上下键',
+    'castle',
+    1.95,
+  ],
+  [
+    'echo',
+    '记忆信号',
+    '星空回声',
+    'violet',
+    4,
+    '看清闪亮的色块，按刚才的顺序重放。',
+    '轻点色块或按 1–4',
+    'signal',
+  ],
+  [
+    'hanoi',
+    '搬运圆盘',
+    '三座灯塔',
+    'dawn',
+    3,
+    '把三片圆盘移到最右边，大盘不能放在小盘上。',
+    '依次点两根柱或按 1–3',
+    'hanoi',
+  ],
+  [
+    'picture',
+    '像素填图',
+    '花房手稿',
+    'mint',
+    5,
+    '行列数字表示连续亮格数量，多组之间至少空一格。',
+    cells,
+    'picture',
+  ],
+  [
+    'warehouse',
+    '推箱入库',
+    '珊瑚仓库',
+    'tide',
+    1,
+    '将木箱推到星形地标。推不动时可重玩。',
+    '点方向按钮或按方向键',
+    'box',
+  ],
+  [
+    'route',
+    '一笔连线',
+    '星座引路',
+    'violet',
+    9,
+    '从发光的起点依次连接相邻星点，每个只经过一次。',
+    arrows,
+    'path',
+  ],
+  ['fuse', '宝石消除', '浅滩采珠', 'tide', 16, '移除成组相邻的同色珍珠。别让单颗珍珠落单。', cells, 'jewel'],
+  [
+    'slide',
+    '滑块拼图',
+    '数字邮局',
+    'dawn',
+    8,
+    '点击空位四周的滑块，让数字按 1–8 排好。',
+    '点滑块或按方向键移动空位',
+    'tile',
+  ],
+  ['math', '速算竞赛', '星际算盘', 'mint', 6, '在三张卡片中找到算式的答案。', '点选答案或按 1–3', 'math'],
+  [
+    'story',
+    '分支故事',
+    '海图来信',
+    'violet',
+    3,
+    '选一条路，找到夜航人的秘密。',
+    '点选故事分支或按 1–2',
+    'book',
+  ],
+  [
+    'voyage',
+    '物资远征',
+    '沙漠邮路',
+    'dawn',
+    5,
+    '抵达五处驿站。风暴天需双倍水，补给不消耗行程。',
+    '按 1 前进、2 补水、3 扎营',
+    'cactus',
+  ],
+]
+for (const [id, name, title, theme, goal, hint, keys, icon, rate] of more)
+  modes[id] = { name, title, theme, goal, hint, keys, icon, rate }
+
 export const themes = {
   tide: {
     name: '海湾',
@@ -111,8 +259,8 @@ export const themes = {
     ink: '#0e2c37',
   },
 }
-export const arcade = (mode) => ['catch', 'jump', 'orbit', 'tap'].includes(mode)
-export const limits = { goal: [3, 20], lives: [1, 6], seconds: [15, 180], speed: [60, 150], seed: [1, 99999] }
+export const arcade = (mode) => ['catch', 'jump', 'orbit', 'tap'].includes(mode) || Boolean(modes[mode]?.rate)
+export const limits = { goal: [1, 20], lives: [1, 6], seconds: [15, 180], speed: [60, 150], seed: [1, 99999] }
 
 export function preset(mode = 'catch') {
   if (typeof mode !== 'string' || !Object.hasOwn(modes, mode)) throw new Error('没有这个玩法')
@@ -124,7 +272,8 @@ export function validate(spec) {
   if (!spec || Array.isArray(spec) || typeof spec !== 'object') throw new Error('作品需要一份 JSON 对象')
   const base = preset(spec.mode)
   for (const field of Object.keys(spec))
-    if (!Object.hasOwn(base, field)) throw new Error('未定义的作品字段 ' + field)
+    if (!Object.hasOwn(base, field) && !extraFields.includes(field))
+      throw new Error('未定义的作品字段 ' + field)
   if (typeof spec.title !== 'string' || !spec.title.trim() || [...spec.title].length > 14)
     throw new Error('标题应为 1–14 个字')
   if (
@@ -137,12 +286,14 @@ export function validate(spec) {
     if (!Number.isInteger(spec[key]) || spec[key] < min || spec[key] > max)
       throw new Error(key + ' 应是 ' + min + '–' + max + ' 的整数')
   }
-  if (!arcade(spec.mode) && spec.goal !== modes[spec.mode].goal) throw new Error('益智玩法有固定目标')
+  const goal = levelGoal(spec, modes[spec.mode].goal)
+  if (!arcade(spec.mode) && spec.goal !== goal) throw new Error('益智玩法有固定目标')
   if (arcade(spec.mode)) {
-    const rate = { catch: 1.37, jump: 1.52, tap: 0.4, orbit: 1.8 }[spec.mode]
+    const rate = modes[spec.mode].rate || { catch: 1.37, jump: 1.52, tap: 0.4, orbit: 1.8 }[spec.mode]
     if (((spec.goal * rate + 1.8) * 100) / spec.speed > spec.seconds)
       throw new Error('设定的时间太短，延长时限或减少目标')
   }
+  validateContent(spec)
   return { ...spec, title: spec.title.trim() }
 }
 
@@ -153,6 +304,23 @@ export function remix(current, patch) {
 }
 
 const rules = [
+  ['stack', /高楼|堆叠|stack/i],
+  ['channel', /航道|飞行|channel/i],
+  ['glider', /气球|滑翔|glider/i],
+  ['aim', /射线|瞄准|aim/i],
+  ['rebound', /弹球|挡板|rebound/i],
+  ['balance', /重力|平衡|balance/i],
+  ['tower', /三线|守护|炮塔|tower/i],
+  ['echo', /信号记忆|记忆信号|回声|echo/i],
+  ['hanoi', /圆盘|汉诺|hanoi/i],
+  ['picture', /填图|数织|picture/i],
+  ['warehouse', /推箱|入库|warehouse/i],
+  ['route', /连线|一笔|route/i],
+  ['fuse', /消除|采珠|fuse/i],
+  ['slide', /滑块|拼图|slide/i],
+  ['math', /速算|算术|math/i],
+  ['story', /故事|分支|story/i],
+  ['voyage', /远征|沙漠|voyage/i],
   ['catch', /接星|接住|接落|小船|catch/i],
   ['jump', /跳跃|跳箱|跑酷|jump|runner/i],
   ['orbit', /轨道|校准|节奏|orbit/i],
@@ -168,7 +336,7 @@ const colors = [
   ['violet', /星云|紫色|violet/i],
   ['mint', /森林|绿色|薄荷|mint/i],
 ]
-export function brief(text, current = preset()) {
+export function constraints(text, current = preset()) {
   const update = {}
   const title = text.match(/[《「“"]([^》」”"]+)[》」”"]/)?.[1]
   const rest = text.replace(/[《「“"][^》」”"]+[》」”"]/g, '')
@@ -204,6 +372,11 @@ export function brief(text, current = preset()) {
   }
   if (!arcade(base.mode) && ['lives', 'speed', 'goal'].some((k) => Object.hasOwn(update, k)))
     throw new Error('益智玩法请改时限、种子、标题或配色。')
+  return update
+}
+
+export function brief(text, current = preset()) {
+  const update = constraints(text, current)
   if (!Object.keys(update).length) throw new Error('规则助手没读懂。试试“日落跑酷，5 条命，目标 10 分”。')
   return remix(current, update)
 }

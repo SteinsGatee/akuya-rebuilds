@@ -460,3 +460,207 @@ small {
     position: static;
   }
 }
+.open-compose {
+  width: 100%;
+  margin-top: 10px;
+  color: var(--accent);
+}
+.composer {
+  background: #181924;
+  border: 1px solid #49495f;
+  border-radius: 18px;
+  padding: 23px;
+  width: min(970px, 96vw);
+  max-height: 93svh;
+  color: #f6f5ff;
+}
+.composer::backdrop {
+  background: #070a13de;
+  backdrop-filter: blur(4px);
+}
+.composer .columns {
+  display: grid;
+  grid-template-columns: 1.16fr 1fr;
+  align-items: start;
+  gap: 31px;
+}
+.composer section {
+  min-width: 0;
+}
+.composer label,
+.layer-title,
+.compose-top,
+.compose-actions,
+.actor-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.composer label {
+  font-size: 14px;
+  color: #c7c7dd;
+}
+.composer input,
+.composer select {
+  min-width: 0;
+}
+.composer select,
+.composer input[type='number'] {
+  flex: 1;
+  color: white;
+  font-size: 14px;
+  min-height: 35px;
+  background: #222436;
+  border: 1px solid #45485d;
+  border-radius: 7px;
+  padding: 6px;
+}
+.composer input[type='number'] {
+  width: 60px;
+}
+.composer .paired,
+.composer .sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  margin: 17px 0;
+}
+.composer .paired label {
+  white-space: nowrap;
+}
+.composer .sliders label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px;
+}
+.composer .sliders input {
+  grid-column: span 2;
+  width: 100%;
+  height: 25px;
+}
+.composer output {
+  font-size: 13px;
+  color: var(--accent);
+}
+.compose-top {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 13px;
+  margin-bottom: 20px;
+}
+.composer h2,
+.layer-title b {
+  margin-right: auto;
+}
+.composer .composition-stage {
+  margin-top: 13px;
+  aspect-ratio: 1.75;
+  overflow: hidden;
+}
+.composer .composition-stage canvas {
+  aspect-ratio: auto;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.composer .timeline button {
+  font-size: 14px;
+}
+.layer-title,
+.compose-actions,
+.actor-row {
+  flex-wrap: wrap;
+  row-gap: 10px;
+  margin: 14px 0;
+}
+.layer-title {
+  margin-top: 7px;
+}
+.composer .tracks {
+  max-height: 176px;
+  overflow: auto;
+}
+.tracks button {
+  width: 100%;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 13px;
+  min-height: 32px;
+  margin: 3px 0;
+}
+.tracks button span:first-child {
+  width: 104px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tracks button span + span {
+  display: block;
+  flex: 1;
+  position: relative;
+  height: 9px;
+  background: #272737;
+  border-radius: 2px;
+}
+.tracks i,
+.tracks b {
+  position: absolute;
+  height: 100%;
+  background: #9fded6;
+}
+.tracks b {
+  background: white;
+  width: 2px;
+  height: 160%;
+  top: -30%;
+}
+.tracks button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.tracks button[aria-pressed='true'] i {
+  background: var(--accent);
+}
+.compose-actions button {
+  padding: 6px 9px;
+  font-size: 13px;
+}
+.composer p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.composer p[role='status'] {
+  color: var(--accent);
+}
+@media (max-width: 780px) {
+  .composer {
+    padding: 13px;
+  }
+  .composer .columns {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .composer .composition-stage {
+    max-height: 33vh;
+  }
+  .composer .tracks {
+    max-height: 110px;
+  }
+  .composer h2 {
+    font-size: 19px;
+  }
+  .composer .paired label {
+    font-size: 13px;
+  }
+  .compose-actions button {
+    padding: 5px 8px;
+  }
+  .compose-top button {
+    font-size: 13px;
+    padding: 5px 7px;
+  }
+}

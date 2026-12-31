@@ -30,7 +30,7 @@ struct dw_frame {
 #define DW_MSG_MAX 256
 #define DW_TASK 0x103
 #define DW_MEM_SIZE 65536
-#define DW_FILE_MAX 8192
+#define DW_FILE_MAX (1024u * 1024u)
 #define DW_FILES 8
 #define DW_DESCRIPTORS 16
 #define DW_REGIONS 16
@@ -57,8 +57,8 @@ struct dw_port {
 
 struct dw_node {
     char name[96];
-    dw_word size, refs;
-    dw_byte data[DW_FILE_MAX];
+    dw_word size, refs, capacity;
+    dw_byte *data;
 };
 
 struct dw_open_file {
@@ -79,5 +79,6 @@ struct dw_task {
     struct dw_region regions[DW_REGIONS];
 };
 
+void dw_dispose(struct dw_task *task);
 void dw_dispatch(struct dw_task *task, struct dw_frame *frame, const struct dw_host *host);
 #endif

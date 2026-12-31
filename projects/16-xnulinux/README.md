@@ -34,7 +34,7 @@ make clean
 
 [parcel.S](parcel.S) 是一份独立的 Mac 汇编程序。它先向内核查询系统名，然后申请一个 Mach 端口，把这个名字通过该端口发给自己，再把收到的字节写到标准输出。正确时只打印 `Darwin`。
 
-另外两个程序覆盖虚拟内存和常规 C 库调用。[memory.S](memory.S) 分配一页内存、写入数据、切换为只读、输出内容，再释放这页。[notebook.c](notebook.c) 用 `open`、`write`、`fsync`、`rename`、`read` 和 `unlink` 处理一段文字。文件保存在当前调用会话里，不会读写宿主文件。
+另外三个程序覆盖虚拟内存、常规 C 库调用和文件处理。[memory.S](memory.S) 分配一页内存、写入数据、切换为只读、输出内容，再释放这页。[notebook.c](notebook.c) 用 `open`、`write`、`fsync`、`rename`、`read` 和 `unlink` 处理一段文字。[normalize.c](normalize.c) 将文本的 CRLF 和单独的 CR 统一为 LF。客户程序使用会话内的文件，只有明确指定的输入与输出会在会话和宿主之间复制。
 
 这组例子使用同仓库的 [第 17 项](../17-wsm) 仿真 CPU。需要 Python、Unicorn 和 Clang，Linux 构建还需要 LLVM 的 `ld64.lld`。也可以直接从 Mac 复制已编译的 `build/parcel` 到 Linux。
 
@@ -45,9 +45,15 @@ python3 run_macho.py build/parcel
 python3 run_macho.py build/memory
 # 以下程序需要从 Mac 编译得到
 python3 run_macho.py build/notebook "纸飞机"
+printf '一行\r\n二行\r' > build/original.txt
+python3 run_macho.py --put build/original.txt input --get output build/normalized.txt \
+  build/normalize input output
+cat build/normalized.txt
 ```
 
-`make test-guest` 在 Mac 自动编译并运行三个程序。Linux 用 Clang 和 LLD 编译两个汇编程序，也能运行从 Mac 复制的 C 程序。在已加载模块并可访问设备的 Linux 测试机里，用 `python3 run_macho.py --device build/parcel` 验证内核路径。程序通过 `svc #0x80` 发起 Darwin 调用。[run_macho.py](run_macho.py) 负责在客户内存与调用帧之间复制参数，`client frames` 保持同一个设备会话。输入输出与退出由仿真器处理，其余原始陷入交给第 16 项。只运行自己构建或信任的程序。
+`--put 本机来源 会话名称` 导入指定的普通文件。`--get 会话名称 本机目标` 只在程序成功退出后取回文件，已有目标会被拒绝。可以重复使用两项参数。客户程序拿到的是 `input`、`output` 这类名称，无法根据本机路径自行打开外部文件。这里的 CPU 执行上限为 3,200 万条指令，足够示例处理 1 MiB 输入。
+
+`make test-guest` 在 Mac 自动编译并运行四个程序。Linux 用 Clang 和 LLD 编译两个汇编程序，也能运行从 Mac 复制的 C 程序。在已加载模块并可访问设备的 Linux 测试机里，用 `python3 run_macho.py --device build/parcel` 验证内核路径。程序通过 `svc #0x80` 发起 Darwin 调用。[run_macho.py](run_macho.py) 负责在客户内存与调用帧之间复制参数，`client frames` 保持同一个设备会话。输入输出与退出由仿真器处理，其余原始陷入交给第 16 项。只运行自己构建或信任的程序。
 
 ## 用一次性虚拟机检查三个内核模块
 
@@ -77,7 +83,7 @@ python3 verify_vm.py "/boot/vmlinuz-$(uname -r)"
 | −16、−18、−19、−21 | 分配接收权、释放发送权、销毁接收权、插入发送权 |
 | −31 | 内联 Mach 消息，支持 MAKE_SEND、COPY_SEND 和非阻塞收发 |
 
-每次打开设备分配独立的文件、端口和地址表。最多 8 个内存文件，每个 8 KiB，文件名是会话内键值，支持删除后通过仍打开的描述符继续读取。虚拟地址区上限 32 MiB，最多 16 段，内核处理区域分配与保护，CPU 仿真器按返回的页数实际映射与回收页面。通过 `mmap` 还可让共享同一设备描述符的进程访问一块 64 KiB 共享内存。设备 `read`、`write`、`poll` 提供 4 KiB 先进先出字节通道。
+每次打开设备分配独立的文件、端口和地址表。最多 8 个内存文件，按需分配，每个上限 1 MiB，文件名是会话内键值，支持删除后通过仍打开的描述符继续读取。虚拟地址区上限 32 MiB，最多 16 段，内核处理区域分配与保护，CPU 仿真器按返回的页数实际映射与回收页面。通过 `mmap` 还可让共享同一设备描述符的进程访问一块 64 KiB 共享内存。设备 `read`、`write`、`poll` 提供 4 KiB 先进先出字节通道。
 
 每个会话有 8 个端口，每个端口缓存 4 条消息。每条最多 256 字节，含 24 字节头，消息按 4 字节对齐。收到的消息还会带 8 字节基础尾部。测试覆盖队列顺序、端口释放、过期名称、缺少权限、数据区越界、接收缓冲区过短和队列已满。
 
@@ -92,7 +98,7 @@ Linux 设备路径支持带 `MACH_RCV_TIMEOUT` 的单独接收调用，最长 60
 | Linux 中提供 Darwin 运行环境 | 可加载内核模块、调用帧和 ARM64 客户程序桥 | 客户机编译、加载、调用并卸载模块，`parcel` 输出 Darwin | 使用自写调用层和 CPU 仿真，未启动 Apple XNU 或 launchd |
 | 任务与进程间通信 | Mach 端口状态、收发权、队列、定时等待、共享会话 | 父进程等待，子进程发消息，另一个会话无法接收 | 只支持内联消息，缺少复杂描述符和跨任务权利转移 |
 | 内存、映射与通道 | 匿名地址区、页保护、共享内存、字节通道和 poll | `memory` 输出 VM page，两个进程共享映射并完成通知 | 按整段管理，未实现完整 Mach VM、缺页和设备映射 |
-| 文件和用户程序 | 内存文件、描述符、基本 libSystem 导入和参数 | `notebook` 经过真实加载器和设备，读取已改名、已删除的文件 | 会话结束数据释放，无 APFS、磁盘镜像或完整 dyld |
+| 文件和用户程序 | 内存文件、描述符、libSystem 导入、指定文件导入导出 | `notebook` 读取已改名并删除的文件，`normalize` 逐字节对照原生输出，检查 1 MiB 边界、超限与拒绝覆盖 | 会话结束数据释放，无 APFS、磁盘镜像或完整 dyld |
 | 桌面、GPU、网卡、USB | 由宿主提供控制台，显示桥详见第 17 项 | 控制台和短程序已验证 | 未实现完整 WindowServer、Metal 桥、虚拟硬件和 macOS 桌面 |
 
 

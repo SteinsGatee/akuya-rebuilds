@@ -1,0 +1,87 @@
+{
+  "name": "霜花阵",
+  "action": "cast",
+  "width": 96,
+  "height": 64,
+  "frames": 42,
+  "fps": 24,
+  "loop": true,
+  "actor": true,
+  "target": true,
+  "hits": [
+    {
+      "at": 19,
+      "freeze": 3,
+      "shake": 2,
+      "push": 7
+    }
+  ],
+  "layers": [
+    {
+      "id": "snowflake",
+      "start": 2,
+      "end": 12,
+      "anchor": "hand",
+      "pass": "front",
+      "x": 1,
+      "y": 0,
+      "scale": 0.66,
+      "angle": 0,
+      "opacity": 1,
+      "light": 0.6,
+      "seed": 1,
+      "flip": false,
+      "repeat": false
+    },
+    {
+      "id": "shard",
+      "start": 9,
+      "end": 20,
+      "anchor": "stage",
+      "pass": "front",
+      "x": 32,
+      "y": 30,
+      "scale": 0.72,
+      "angle": 90,
+      "opacity": 1,
+      "light": 0.6,
+      "seed": 1,
+      "flip": false,
+      "repeat": false,
+      "toX": 73,
+      "toY": 31
+    },
+    {
+      "id": "freeze",
+      "start": 18,
+      "end": 31,
+      "anchor": "target",
+      "pass": "front",
+      "x": 0,
+      "y": 0,
+      "scale": 0.8,
+      "angle": 0,
+      "opacity": 1,
+      "light": 0.7,
+      "seed": 1,
+      "flip": false,
+      "repeat": false
+    },
+    {
+      "id": "glacier",
+      "start": 21,
+      "end": 34,
+      "anchor": "target",
+      "pass": "back",
+      "x": 0,
+      "y": 0,
+      "scale": 1.15,
+      "angle": 0,
+      "opacity": 1,
+      "light": 0.7,
+      "seed": 1,
+      "flip": false,
+      "repeat": false
+    }
+  ]
+}

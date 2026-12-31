@@ -45,6 +45,7 @@ final class Workspace: ObservableObject {
     var path: [Waypoint] { road ?? pins }
     var effective: [Waypoint] { mode == .route ? path : Array(pins.prefix(1)) }
     var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+    var savedPoints: [Waypoint] { mode == .route ? path : latest.map { [$0] } ?? [] }
     var inProgress: Bool { run != nil && run?.finished != true }
     var canEdit: Bool { mode != .route || !inProgress }
     var latest: Waypoint? { run.map { Waypoint($0.fix) } ?? pins.last }
@@ -186,7 +187,7 @@ final class Workspace: ObservableObject {
 
     func save(copy:Bool = false) throws {
         let id = copy ? UUID() : editing ?? UUID()
-        let candidate = Bookmark(id:id,name:name,group:group,note:note,points:effective)
+        let candidate = Bookmark(id:id,name:name,group:group,note:note,points:savedPoints)
         try changeLibrary { try $0.save(candidate) }
         editing = id
         message = "已保存 \(candidate.name)"
@@ -264,6 +265,7 @@ final class Workspace: ObservableObject {
     }
 
     func steer(x:Double,y:Double) {
+        guard inProgress || hypot(x,y) > 0.04 else { return }
         attempt {
             if !inProgress { try start() }
             try run?.steer(x:x,y:y,lock:locked)

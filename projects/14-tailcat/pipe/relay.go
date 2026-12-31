@@ -1,4 +1,4 @@
-package main
+package pipe
 
 import (
 	"context"
@@ -49,7 +49,7 @@ func viaRelay(priv key.NodePrivate, peer key.NodePublic, address string, sending
 		return nil, err
 	}
 	rb := &relayBind{priv: priv, peer: peer, address: address, endpoint: label}
-	return openWithBind(priv, peer, 0, endpoint, sending, rb)
+	return openWithBind(priv, peer, 0, endpoint, sending, rb, nil)
 }
 
 func (b *relayBind) ParseEndpoint(string) (conn.Endpoint, error) { return b.endpoint, nil }

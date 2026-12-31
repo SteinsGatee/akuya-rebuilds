@@ -150,5 +150,56 @@ class DesktopFlow(unittest.TestCase):
         self.assertTrue(a.open_btn.instate(["disabled"]))
 
 
+
+    def test_edit_captions_split_reorder_round_trip(self):
+        app = self.app
+        app.demo_btn.invoke()
+        self.wait()
+        app.analyze_btn.invoke()
+        self.wait()
+        self.assertEqual(len(app.takes), 2)
+        app.cursor = 3.5
+        app.split_btn.invoke()
+        self.assertEqual(len(app.takes), 3)
+        self.assertAlmostEqual(app.takes[0].end, app.takes[1].start)
+        original = app.takes[0]
+        app.down_btn.invoke()
+        self.assertIs(app.takes[1], original)
+        app.up_btn.invoke()
+        self.assertIs(app.takes[0], original)
+        app.insert_btn.invoke()
+        self.assertEqual(len(app.takes), 4)
+        app.delete_btn.invoke()
+        self.assertEqual(len(app.takes), 3)
+        self.choose(0)
+        app.cursor = 3.
+        app.edit_btn.invoke()
+        self.root.update()
+        modal = next(child for child in self.root.winfo_children() if isinstance(child, tk.Toplevel))
+        fields = [child for child in modal.winfo_children() if isinstance(child, tk.Entry)]
+        fields[0].delete(0, "end")
+        fields[0].insert(0, "新标题")
+        fields[2].delete(0, "end")
+        fields[2].insert(0, "小火箭起飞")
+        next(w for w in modal.winfo_children() if w.winfo_class() == "TButton"
+             and str(w.cget("text")) == "确定").invoke()
+        self.root.update()
+        self.assertIn("小火箭起飞", app.detail.cget("text"))
+        self.choose(1)
+        app.keep_btn.invoke()
+        target = self.folder / "edit.json"
+        with patch("studio.filedialog.asksaveasfilename", return_value=str(target)):
+            app.store_btn.invoke()
+        self.assertTrue(target.exists())
+        app.delete_btn.invoke()
+        with patch("studio.filedialog.askopenfilename", return_value=str(target)):
+            app.load_btn.invoke()
+        self.assertEqual(len(app.takes), 3)
+        self.assertFalse(app.takes[1].keep)
+        self.assertEqual(app.takes[0].original["title"], "新标题")
+        self.assertIn("小火箭起飞", app.detail.cget("text"))
+        self.error.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -57,7 +57,7 @@ try {
   await frame.locator('[data-state="play"]').waitFor()
   assert.match((await download(/导出游戏 HTML/)).toString(), /<!doctype html>/i)
   const games = await readdir(join(folder, 'games'))
-  assert.equal(games.length, 8)
+  assert.equal(games.length, 100)
   await page.setViewportSize({ width: 390, height: 844 })
   for (const file of games) {
     await visit('games/' + file)
@@ -70,7 +70,7 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
   assert.deepEqual(errors, [])
-  console.log('4 local editors and 8 standalone games verified without network access.')
+  console.log('4 local editors and 100 standalone games verified without network access.')
 } finally {
   await browser.close()
   await rm(folder, { recursive: true, force: true })

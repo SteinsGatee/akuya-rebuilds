@@ -30,8 +30,8 @@ for doc in docs:
 with ZipFile(ROOT / "examples/try-it.zip") as archive:
     assert archive.testzip() is None
     names = archive.namelist()
-    assert len([n for n in names if n.endswith(".html")]) == 12
-    assert len([n for n in names if n.startswith("games/")]) == 8
+    assert len([n for n in names if n.endswith(".html")]) == 104
+    assert len([n for n in names if n.startswith("games/")]) == 100
 print(
     f"{len(projects)} projects, {len(docs)} guides, {count} local links and the offline archive verified"
 )

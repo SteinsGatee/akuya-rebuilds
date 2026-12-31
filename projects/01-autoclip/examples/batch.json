@@ -1,0 +1,9 @@
+{
+  "defaults": {"count": 1, "length": 3, "subs": "flight.srt"},
+  "jobs": [
+    {"id": "lift", "source": "flight.mp4", "start": 1, "end": 5, "layout":"portrait", "follow":"motion", "style":"studio",
+     "post_at":"2027-01-02T18:00:00+08:00"},
+    {"id": "star", "source": "flight.mp4", "start": 7, "end": 11, "layout":"square",
+     "post_at":"2027-01-03T18:00:00+08:00"}
+  ]
+}

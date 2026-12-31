@@ -240,3 +240,265 @@ output {
     display: none;
   }
 }
+[hidden] {
+  display: none !important;
+}
+button:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+button[aria-pressed='true'] {
+  background: #c1ecce;
+  color: #122724;
+}
+.actions,
+.preferences,
+.filebar,
+.sendtext,
+.exchange form,
+.network {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.actions {
+  margin-bottom: 12px;
+}
+.actions button,
+.filebar button {
+  min-height: 38px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.actions em {
+  font-style: normal;
+}
+.network {
+  margin-left: auto;
+  font-size: 12px;
+}
+.preferences,
+.sendtext,
+.exchange {
+  background: #1b342f;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.preferences label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: 10px;
+}
+select,
+.exchange input,
+.sendtext input {
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  background: #122824;
+  min-height: 42px;
+  border-radius: 6px;
+  padding: 8px 10px;
+  border: 1px solid #517065;
+}
+select:focus-visible,
+.exchange input:focus-visible,
+.sendtext input:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.exchange ul {
+  margin: 14px 0 6px;
+  padding: 0;
+  list-style: none;
+  max-height: 260px;
+  overflow: auto;
+}
+.exchange li button {
+  width: 100%;
+  border: none;
+  border-top: 1px solid #39534a;
+  justify-content: flex-start;
+  gap: 10px;
+  border-radius: 0;
+}
+.exchange strong {
+  font-weight: 500;
+  text-align: left;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.exchange form {
+  margin: 12px 0;
+}
+.exchange form button {
+  width: auto;
+}
+.exchange form input {
+  min-width: 0;
+  flex: 1;
+}
+.surface {
+  max-height: calc(100dvh - 275px);
+  overflow: auto;
+  justify-items: safe center;
+  align-items: safe center;
+}
+.surface img,
+.surface video {
+  display: block;
+  max-height: calc(100dvh - 275px);
+  max-width: 100%;
+  user-select: none;
+}
+.surface video:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.surface:fullscreen,
+.surface:fullscreen img,
+.surface:fullscreen video {
+  max-height: 100dvh;
+}
+.surface p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.statusNote {
+  padding: 0 0 14px;
+  color: #ffbc94;
+}
+@media (max-width: 630px) {
+  .actions {
+    gap: 5px;
+  }
+  .actions button,
+  .filebar button {
+    min-width: 38px;
+    padding: 8px;
+  }
+  .actions em {
+    display: none;
+  }
+  .network {
+    margin-left: 2px;
+  }
+  .preferences label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .preferences select {
+    flex: 1;
+  }
+  .sendtext input {
+    flex-basis: 100%;
+  }
+  .sendtext button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .filebar strong {
+    min-width: 60px;
+  }
+  .surface img,
+  .surface video {
+    max-height: 68dvh;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .surface,
+  .surface video,
+  .surface img {
+    max-height: calc(100dvh - 180px);
+  }
+}
+
+.surface {
+  grid-template-columns: 100%;
+  grid-template-rows: auto;
+}
+.surface:fullscreen {
+  --chrome: 0px;
+  align-content: safe center;
+}
+.surface:fullscreen img,
+.surface:fullscreen video {
+  width: auto !important;
+  height: auto;
+  max-width: 100% !important;
+  max-height: 100dvh !important;
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .surface {
+    --chrome: 180px;
+  }
+}
+.join input.field {
+  width: 100%;
+}
+.mosaic {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(470px, 100%), 1fr));
+  gap: 20px;
+  padding-bottom: 24px;
+}
+.mosaic.focused {
+  grid-template-columns: 1fr;
+}
+.deskTitle {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 14px;
+  min-height: 59px;
+}
+.deskTitle strong {
+  overflow-wrap: anywhere;
+}
+.deskTitle span {
+  margin-left: auto;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.deskTitle button {
+  padding: 8px;
+}
+.wallPlate {
+  display: grid;
+  place-items: center;
+  background: #0b1c1a;
+  min-height: 130px;
+}
+.wallPlate img {
+  display: block;
+  width: 100%;
+  cursor: zoom-in;
+}
+.focused .wallPlate img {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(100dvh - 225px);
+  cursor: default;
+}
+@media (max-width: 600px) {
+  .deskTitle {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .deskTitle select {
+    font-size: 12px;
+  }
+  .deskTitle span {
+    font-size: 11px;
+  }
+  .mosaic {
+    gap: 8px;
+  }
+  .wallPlate img {
+    max-width: 100%;
+  }
+}

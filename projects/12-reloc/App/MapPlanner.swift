@@ -68,6 +68,20 @@ final class SearchDesk: NSObject, ObservableObject, MKLocalSearchCompleterDelega
         return try Waypoint(position)
     }
 
+    static func address(_ point:Waypoint) async throws -> String {
+        let location = CLLocation(latitude:point.lat,longitude:point.lon)
+        if #available(iOS 26, macOS 26, *) {
+            if let request = MKReverseGeocodingRequest(location:location),
+               let result = try await request.mapItems.first {
+                if let line = result.address?.fullAddress { return line }
+                if let name = result.name { return name }
+            }
+        } else if let name = try await CLGeocoder().reverseGeocodeLocation(location).first?.name {
+            return name
+        }
+        throw RouteError("此处没有可用的地址说明")
+    }
+
     static func plan(_ stops:[Waypoint], preset:TravelPreset) async throws -> [Waypoint] {
         try await TrackEditing.directions(stops:stops) { from,to in
             let request = MKDirections.Request()
@@ -93,8 +107,10 @@ final class PositionProbe: NSObject, ObservableObject, CLLocationManagerDelegate
     @Published private(set) var measured: CLLocation?
     @Published private(set) var message: String?
     private var manager: CLLocationManager?
+    private var waiting = false
 
     func request() {
+        waiting = true
         if manager == nil {
             manager = CLLocationManager()
             manager?.delegate = self
@@ -103,17 +119,17 @@ final class PositionProbe: NSObject, ObservableObject, CLLocationManagerDelegate
         guard let manager else { return }
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
-        case .authorizedAlways,.authorizedWhenInUse: manager.requestLocation()
+        case .authorizedAlways,.authorizedWhenInUse: waiting = false; manager.requestLocation()
         default: message = "未获得定位权限，仍可继续测试轨迹。"
         }
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         Task { @MainActor [weak self] in
-            guard let manager = self?.manager else { return }
+            guard let self, self.waiting, let manager = self.manager else { return }
             switch manager.authorizationStatus {
-            case .authorizedAlways,.authorizedWhenInUse: manager.requestLocation()
-            case .denied,.restricted: self?.message = "未获得定位权限，仍可继续测试轨迹。"
+            case .authorizedAlways,.authorizedWhenInUse: self.waiting = false; manager.requestLocation()
+            case .denied,.restricted: self.waiting = false; self.message = "未获得定位权限，仍可继续测试轨迹。"
             default: break
             }
         }

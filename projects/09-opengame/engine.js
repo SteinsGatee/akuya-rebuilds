@@ -1,9 +1,9 @@
 // Standalone browser source. No imports, network, time-dependent seeds or assets.
-function launch(spec, mode, colors) {
+export function launch(spec, mode, colors, layout, createGameplay, headless = false) {
   const $ = (selector) => document.querySelector(selector)
-  const screen = $('#stage'),
-    canvas = $('canvas'),
-    g = canvas.getContext('2d')
+  const screen = headless ? null : $('#stage'),
+    canvas = headless ? null : $('canvas'),
+    g = canvas?.getContext('2d')
   const { cos, sin, PI, floor, abs, min, max, hypot } = Math
   const tau = 2 * PI,
     W = 420,
@@ -13,9 +13,44 @@ function launch(spec, mode, colors) {
     paper = '#fff9e8',
     rose = '#ff897d'
   const type = spec.mode
-  const action = ['catch', 'jump', 'orbit', 'tap'].includes(type)
+  const course = spec.course
+  const action = ['catch', 'jump', 'orbit', 'tap'].includes(type) || Boolean(mode.rate)
+  let extra, bonus, misses, triggered, reason
+  const picture = !headless && spec.image ? new Image() : null
+  if (!headless && spec.cta) {
+    $('#cta').href = spec.cta.url
+    $('#cta').textContent = spec.cta.label
+  }
+  if (!headless && spec.orientation === 'landscape') document.body.classList.add('wide')
+  function describe(label) {
+    if (canvas.getAttribute('aria-label') !== label) canvas.setAttribute('aria-label', label)
+  }
+  function events() {
+    if (state !== 'play') return
+    for (const [i, trigger] of (spec.rules || []).entries()) {
+      if (triggered.has(i)) continue
+      const ready =
+        trigger.on === 'score'
+          ? score >= trigger.at
+          : trigger.on === 'miss'
+            ? misses >= trigger.at
+            : time <= trigger.at
+      if (!ready) continue
+      triggered.add(i)
+      if (trigger.give === 'time') {
+        bonus += trigger.value
+        time += trigger.value
+        say('额外 ' + trigger.value + ' 秒')
+      }
+      if (trigger.give === 'life') {
+        life = Math.min(6, life + trigger.value)
+        say('补充机会')
+      }
+      if (trigger.give === 'message') say(trigger.value)
+    }
+  }
   const speed = spec.speed / 100
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const reduced = headless ? { matches: true } : matchMedia('(prefers-reduced-motion: reduce)')
   const dirs = [
     [0, -1],
     [1, 0],
@@ -30,12 +65,14 @@ function launch(spec, mode, colors) {
   const grid = cellCount[type]
   const tile = grid ? 340 / grid : 0,
     top = 116
-  document.title = spec.title
-  canvas.setAttribute('aria-label', spec.title + '，' + mode.keys)
-  screen.style.setProperty('--accent', accent)
-  screen.style.setProperty('--ink', ink)
-  screen.style.setProperty('--sky', sky)
-  g.scale(2, 2)
+  if (!headless) {
+    document.title = spec.title
+    canvas.setAttribute('aria-label', spec.title + '，' + mode.keys)
+    screen.style.setProperty('--accent', accent)
+    screen.style.setProperty('--ink', ink)
+    screen.style.setProperty('--sky', sky)
+    g.scale(2, 2)
+  }
   let state = 'ready',
     score,
     life,
@@ -122,6 +159,21 @@ function launch(spec, mode, colors) {
     g.restore()
   }
   function star(x, y, r, c = gold, spin = 0) {
+    if (picture?.naturalWidth) {
+      g.drawImage(picture, x - r, y - r, r * 2, r * 2)
+      return
+    }
+    if (spec.sprite) {
+      const palette = [null, paper, accent, gold, rose, ink],
+        step = r / 6
+      spec.sprite.forEach((row, j) =>
+        [...row].forEach((value, i) => {
+          if (value !== '0')
+            rect(x - r + i * step, y - r + j * step, Math.ceil(step), Math.ceil(step), palette[value])
+        }),
+      )
+      return
+    }
     const pts = []
     for (let i = 0; i < 10; i++) {
       const a = (i * PI) / 5 - PI / 2 + spin,
@@ -643,13 +695,24 @@ function launch(spec, mode, colors) {
       else cells(intro)
       g.restore()
     }
+    if (extra) {
+      g.save()
+      if (intro && type !== 'channel') {
+        g.translate(210, 311)
+        g.scale(0.82, 0.82)
+        g.translate(-210, -288)
+      }
+      extra.draw(t, intro)
+      g.restore()
+    }
     for (const d of dust) {
       g.globalAlpha = max(0, d.life / 0.48)
       dot(d.x, d.y, 3, d.color)
     }
     g.globalAlpha = 1
     if (flash > 0 && !reduced.matches) rect(0, 0, W, H, '#ff71752e')
-    if (tipLeft > 0 && state === 'play') text(tip, 210, type === 'maze' ? 469 : 548, 18, paper)
+    if (tipLeft > 0 && state === 'play')
+      text(tip, 210, ['maze', 'warehouse'].includes(type) ? 489 : 548, 18, paper)
     if (state === 'paused' || state === 'won' || state === 'lost') {
       rect(0, 0, W, H, ink + '72')
       if (state === 'won') {
@@ -680,6 +743,7 @@ function launch(spec, mode, colors) {
     tipLeft = 0.92
   }
   function status() {
+    if (headless) return
     function show(id, value) {
       const node = $(id)
       if (node.textContent !== value) node.textContent = value
@@ -696,13 +760,22 @@ function launch(spec, mode, colors) {
   }
   function change(next) {
     state = next
+    if (headless) return
     screen.dataset.state = next
     const play = next === 'play'
     $('#title').hidden = play
     $('#start').hidden = play
     $('header').hidden = !play
     $('footer').hidden = !play
-    $('#moves').hidden = !play || type !== 'maze'
+    $('#moves').hidden = !play || !['maze', 'warehouse'].includes(type)
+    $('#cta').hidden = !spec.cta || !['won', 'lost'].includes(next)
+    if (next === 'won' || next === 'lost') {
+      if (window.parent !== window)
+        window.parent.postMessage(
+          { event: 'arcade-finish', mode: type, score, seconds: elapsed, won: next === 'won' },
+          '*',
+        )
+    }
     $('#hint').hidden = !['garden', 'pipes'].includes(type)
     $('#stamp').textContent = next === 'ready' ? mode.name : spec.title
     $('h1').textContent =
@@ -716,7 +789,11 @@ function launch(spec, mode, colors) {
     $('#prompt').textContent =
       next === 'ready' || next === 'paused'
         ? mode.hint
-        : (next === 'won' ? '用时 ' + elapsed.toFixed(1) + ' 秒' : time <= 0 ? '时间到了' : '机会用完了') +
+        : (next === 'won'
+            ? '用时 ' + elapsed.toFixed(1) + ' 秒'
+            : time <= 0
+              ? '时间到了'
+              : reason || '机会用完了') +
           ' · ' +
           score +
           ' / ' +
@@ -745,18 +822,33 @@ function launch(spec, mode, colors) {
             ? '配对成功！'
             : '收到了！',
     )
+    events()
     if (score >= goal) change('won')
+    status()
+  }
+  function setScore(value) {
+    score = value
+    events()
+    if (state === 'play' && score >= goal) change('won')
     status()
   }
   function miss(x, y) {
     feedback(x, y, false)
     streak = 0
     life--
+    misses++
     say('失去一颗心')
+    events()
     if (life === 0) change('lost')
     status()
   }
   function buildMaze() {
+    if (spec.board) {
+      maze = spec.board.map((row) => [...row].map((v) => Number(v === '#')))
+      player = { x: 1, y: 1 }
+      stars = new Set([...spec.board.join('')].flatMap((v, i) => (v === '*' ? [i] : [])))
+      return
+    }
     maze = Array.from({ length: 9 }, () => Array(9).fill(1))
     function visit(x, y) {
       maze[y][x] = 0
@@ -811,7 +903,7 @@ function launch(spec, mode, colors) {
       from = 8
     while (true) {
       const i = y * 5 + x
-      const right = y === 4 || (x < 4 && pick(2) === 1)
+      const right = course ? i === 24 || course[x + y] === 'R' : y === 4 || (x < 4 && pick(2) === 1)
       solution[i] = from | (right ? 2 : 4)
       board[i] = solution[i]
       for (let j = pick(4); j > 0; j--) board[i] = rotate(board[i])
@@ -849,6 +941,9 @@ function launch(spec, mode, colors) {
   }
   function setup() {
     seed = spec.seed
+    triggered = new Set()
+    bonus = misses = 0
+    reason = ''
     dust = []
     targets = []
     keys.clear()
@@ -871,21 +966,65 @@ function launch(spec, mode, colors) {
     highlight = false
     spawn = 0.08
     if (type === 'tap') {
-      selected = 4
+      selected = course?.[0] ?? 4
       spawn = 1.4
     }
     if (type === 'garden') {
       board = Array(16).fill(true)
       solution = Array(16).fill(false)
-      for (const i of shuffle(Array.from({ length: 16 }, (_, i) => i)).slice(0, 6)) flowerPress(i)
+      for (const i of course || shuffle(Array.from({ length: 16 }, (_, i) => i)).slice(0, 6)) flowerPress(i)
       if (score === goal) flowerPress(5)
     }
-    if (type === 'pairs') board = shuffle(Array.from({ length: 16 }, (_, i) => ({ id: i % 8, open: false })))
+    if (type === 'pairs')
+      board = course
+        ? course.map((id) => ({ id, open: false }))
+        : shuffle(Array.from({ length: 16 }, (_, i) => ({ id: i % 8, open: false })))
     if (type === 'pipes') pipes()
     if (type === 'maze') buildMaze()
+    extra = createGameplay({
+      type,
+      spec,
+      layout,
+      rand,
+      pick,
+      shuffle,
+      rect,
+      ellipse,
+      dot,
+      path,
+      arc,
+      star,
+      spark,
+      halo,
+      text,
+      planet,
+      flower,
+      runner,
+      ink,
+      paper,
+      gold,
+      sky,
+      sky2,
+      sun,
+      rose,
+      accent,
+      sea,
+      point,
+      miss,
+      score: () => score,
+      setScore,
+      say,
+      feedback,
+      fail: (message) => {
+        reason = message
+        change('lost')
+      },
+      keys,
+      describe,
+    })
   }
   function nextTap() {
-    selected = (selected + 1 + pick(8)) % 9
+    selected = course ? course[++tick % course.length] : (selected + 1 + pick(8)) % 9
     spawn = 1.4
   }
   function interact(index) {
@@ -898,7 +1037,7 @@ function launch(spec, mode, colors) {
         y = 301 + 137 * sin(angle)
       if (distance(angle, ring) <= 0.43) point(x, y)
       else miss(x, y)
-      ring = angle + 1.3 + rand() * 2.7
+      ring = angle + (course ? course[tick++ % course.length] : 1.3 + rand() * 2.7)
       highlight = false
     } else if (grid && Number.isInteger(index) && index >= 0 && index < grid * grid) {
       cursor = index
@@ -935,7 +1074,8 @@ function launch(spec, mode, colors) {
   }
   function update(dt) {
     elapsed += dt
-    time = max(0, spec.seconds - elapsed)
+    time = max(0, spec.seconds + bonus - elapsed)
+    events()
     if (time <= 0) {
       change('lost')
       return
@@ -950,6 +1090,7 @@ function launch(spec, mode, colors) {
       return p.life > 0
     })
     const s = dt * speed
+    extra?.update?.(s)
     if (type === 'catch') {
       const d = Number(keys.has(1)) - Number(keys.has(3))
       if (d) hero.target = null
@@ -958,8 +1099,15 @@ function launch(spec, mode, colors) {
       hero.x = clamp(hero.x, 38, 382)
       spawn -= s
       if (spawn <= 0) {
-        const x = tick === 0 || tick % 5 === 2 ? 210 : tick === 1 ? 106 : 58 + rand() * 304
-        targets.push({ x, y: 53, bad: tick % 5 === 2, done: false })
+        const entry = course?.[tick % course.length]
+        const x = entry
+          ? Math.abs(entry)
+          : tick === 0 || tick % 5 === 2
+            ? 210
+            : tick === 1
+              ? 106
+              : 58 + rand() * 304
+        targets.push({ x, y: 53, bad: course ? entry < 0 : tick % 5 === 2, done: false })
         tick++
         spawn += 1.07
       }
@@ -983,7 +1131,7 @@ function launch(spec, mode, colors) {
       spawn -= s
       if (spawn <= 0) {
         targets.push({ x: 445, done: false })
-        spawn += 1.3 + rand() * 0.19
+        spawn += course ? course[tick++ % course.length] : 1.3 + rand() * 0.19
       }
       for (const crate of targets) {
         crate.x -= 225 * s
@@ -1011,7 +1159,7 @@ function launch(spec, mode, colors) {
       const inside = distance(angle, ring) <= 0.43
       if (highlight && !inside) {
         miss(210 + 137 * cos(angle), 301 + 137 * sin(angle))
-        ring = angle + 1.3 + rand() * 2.7
+        ring = angle + (course ? course[tick++ % course.length] : 1.3 + rand() * 2.7)
       }
       highlight = inside
     }
@@ -1037,6 +1185,44 @@ function launch(spec, mode, colors) {
     if (state !== 'paused') setup()
     change('play')
   }
+  // Fixed-step simulations share the scoring, collision, puzzle and timer code.
+  if (headless) {
+    start()
+    return {
+      step(dt) {
+        if (state === 'play') update(dt)
+        return state
+      },
+      input(key, y) {
+        if (state !== 'play') return
+        if (typeof key === 'number') {
+          tap(key, y)
+          return
+        }
+        if (extra) {
+          extra.key(key === 'Space' ? ' ' : key)
+          return
+        }
+        const d = arrows.indexOf(key)
+        if (type === 'maze' && d >= 0) move(d)
+        if (grid && d >= 0) {
+          const x = clamp((cursor % grid) + dirs[d][0], 0, grid - 1),
+            y = clamp(floor(cursor / grid) + dirs[d][1], 0, grid - 1)
+          cursor = y * grid + x
+        }
+        if (key === 'Hint' && solution) {
+          cursor =
+            type === 'garden'
+              ? solution.findIndex(Boolean)
+              : solution.findIndex((value, i) => value && board[i] !== value)
+          return
+        }
+        if (type === 'tap' && /^[1-9]$/.test(key)) interact(Number(key) - 1)
+        if (key === 'Space') interact(cursor)
+      },
+      result: () => ({ state, score, goal, hearts: life, elapsed: +elapsed.toFixed(2), bonus, misses }),
+    }
+  }
   $('#play').addEventListener('click', start)
   $('#pause').addEventListener('click', () => change('paused'))
   $('#reset').addEventListener('click', () => {
@@ -1053,7 +1239,11 @@ function launch(spec, mode, colors) {
     canvas.focus({ preventScroll: true })
   })
   $('#moves').addEventListener('click', (e) => {
-    if (e.target.dataset.step !== undefined && state === 'play') move(Number(e.target.dataset.step))
+    if (e.target.dataset.step !== undefined && state === 'play') {
+      const d = Number(e.target.dataset.step)
+      if (extra) extra.key(arrows[d])
+      else move(d)
+    }
   })
   function coords(e) {
     const r = canvas.getBoundingClientRect()
@@ -1063,9 +1253,16 @@ function launch(spec, mode, colors) {
     if (state !== 'play') return
     canvas.focus({ preventScroll: true })
     const [x, y] = coords(e)
+    tap(x, y)
+    if (type === 'catch' || extra?.move) canvas.setPointerCapture(e.pointerId)
+  })
+  function tap(x, y) {
+    if (extra) {
+      extra.tap(x, y)
+      return
+    }
     if (type === 'catch') {
       hero.target = x
-      canvas.setPointerCapture(e.pointerId)
     } else if (grid) {
       if (x >= 40 && x < 380 && y >= top && y < top + 340)
         interact(floor((y - top) / tile) * grid + floor((x - 40) / tile))
@@ -1074,8 +1271,9 @@ function launch(spec, mode, colors) {
         dy = floor((y - 99) / 38) - player.y
       if (abs(dx) + abs(dy) === 1) move(dirs.findIndex(([a, b]) => a === dx && b === dy))
     } else interact()
-  })
+  }
   canvas.addEventListener('pointermove', (e) => {
+    if (state === 'play' && extra?.move && canvas.hasPointerCapture(e.pointerId)) extra.move(...coords(e))
     if (state === 'play' && type === 'catch' && canvas.hasPointerCapture(e.pointerId))
       hero.target = coords(e)[0]
   })
@@ -1099,6 +1297,15 @@ function launch(spec, mode, colors) {
       return
     }
     const d = arrows.indexOf(e.key)
+    if (extra) {
+      if (d >= 0) {
+        e.preventDefault()
+        keys.add(d)
+      }
+      if (e.key === ' ' || e.key === 'Enter') e.preventDefault()
+      if (!e.repeat) extra.key(e.key)
+      return
+    }
     if (d >= 0) {
       e.preventDefault()
       keys.add(d)
@@ -1124,5 +1331,9 @@ function launch(spec, mode, colors) {
     if (state === 'ready') change('ready')
   })
   setup()
+  if (picture) {
+    picture.onload = draw
+    picture.src = spec.image
+  }
   change('ready')
 }

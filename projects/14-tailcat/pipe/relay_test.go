@@ -1,4 +1,4 @@
-package main
+package pipe
 
 import (
 	"bytes"
@@ -46,7 +46,7 @@ func TestRelay(t *testing.T) {
 		c, e := l.Accept()
 		if e == nil {
 			defer c.Close()
-			e = receive(c, &output)
+			e = Receive(c, &output)
 		}
 		done <- e
 	}()
@@ -57,7 +57,7 @@ func TestRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.SetDeadline(time.Now().Add(10 * time.Second))
-	if err := transmit(c, bytes.NewReader(input)); err != nil {
+	if err := Transmit(c, bytes.NewReader(input)); err != nil {
 		t.Fatal(err)
 	}
 	c.Close()

@@ -2,8 +2,9 @@ from io import BytesIO
 
 from aiohttp import WSMsgType, WSServerHandshakeError
 from aiohttp.test_utils import AioHTTPTestCase
-from desktop import Controls, Practice
 from PIL import Image
+
+from desktop import Controls, Practice
 from share import Room, app_for
 
 

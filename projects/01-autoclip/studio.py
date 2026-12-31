@@ -2,7 +2,9 @@
 """拾光 · local Tk editor, using the same analysis and rendering core as clip.py."""
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
+import json
+import shutil
 import os
 from pathlib import Path
 import subprocess
@@ -14,8 +16,10 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from types import SimpleNamespace
 
-from clip import captions, check_plan, export, inspect
-from highlights import choose
+from clip import captions, check_plan, copy_for, export, inspect, load_cues, section, source_file
+from styles import PROFILES, read_style, validate
+from batch import batch
+from highlights import Cue, choose, translate
 
 BG, PANEL, INK, MUTED = "#10161b", "#1b242b", "#edf3f6", "#a6bac5"
 MINT, EDGE, BLUE = "#76e5be", "#354954", "#355975"
@@ -56,16 +60,28 @@ class Take:
         return {**self.original, "start": self.start, "end": self.end}
 
 
-def analyze(video, info, subtitles, length, count):
-    options = SimpleNamespace(subs=subtitles, transcribe=None)
+def analyze(video, info, subtitles, length, count, settings):
+    start = float(settings["start"]) if settings["start"] else None
+    end = float(settings["end"]) if settings["end"] else None
+    window = section(info, start, end)
+    options = SimpleNamespace(subs=subtitles, transcribe=None, asr=settings["asr"] or None, window=window)
     with tempfile.TemporaryDirectory() as folder:
         cues = captions(video, info, options, Path(folder))
-    clips = choose(video, info, cues, length, count, [], None)
+    if window:
+        cues = [c for c in cues if c.start < window[1] and c.end > window[0]]
+    model = settings["model"] or None
+    if settings["translate"] and not model:
+        raise ValueError("要翻译字幕，请填写模型名称。")
+    clips = choose(video, info, cues, length, count, settings["keywords"].split(), model,
+                   window=window, vision=settings["vision"] or None)
+    copy_for(clips, cues)
+    if settings["translate"]:
+        cues = translate(cues, model, settings["translate"])
     check_plan(clips, info["duration"])
     return [Take(c, c["start"], c["end"]) for c in clips], cues
 
 
-def render(video, info, takes, cues, portrait, target):
+def render(video, info, takes, cues, portrait, target, layout, style, follow):
     if target.resolve() == video.resolve():
         raise ValueError("请给成片取一个新名字，保留原片。")
     if target.suffix.lower() != ".mp4":
@@ -75,7 +91,7 @@ def render(video, info, takes, cues, portrait, target):
         temp = Path(folder)
         output = temp / "cuts"
         output.mkdir()
-        export(video, takes, cues, output, temp, portrait)
+        export(video, takes, cues, output, temp, portrait, layout=layout, style=style, track=follow)
         (output / "reel.mp4").replace(target)
     return target
 
@@ -127,6 +143,10 @@ class Studio:
         self.length, self.count = tk.StringVar(value="15"), tk.StringVar(value="3")
         self.start, self.end = tk.StringVar(), tk.StringVar()
         self.keep, self.portrait = tk.BooleanVar(), tk.BooleanVar()
+        self.settings = dict(start="", end="", keywords="", model="", asr="", vision="", translate="",
+                             layout="original", style="", follow="")
+        self.imported_style = None
+        self.listen, self.audio = tk.BooleanVar(), None
         self.status = tk.StringVar(value="选一条本地视频，或先用 12 秒的小火箭试剪。")
         self.build()
         self.update_controls()
@@ -174,6 +194,11 @@ class Studio:
         self.pick_btn = button(header, "选择视频", self.pick)
         self.demo_btn = button(header, "试剪样片", self.demo)
         self.sub_btn = button(header, "添加字幕", self.pick_subtitles)
+        self.options_btn = button(header, "剪辑设置", self.options)
+        self.link_btn = button(header, "链接录制", self.link)
+        self.batch_btn = button(header, "批量", self.batch)
+        self.load_btn = button(header, "读工程", self.read_session)
+        self.store_btn = button(header, "存工程", self.save_session)
         self.filename = label(header, "还没有选择视频", MUTED, width=1)
         self.filename.pack(side="left", fill="x", expand=True, padx=(5, 0))
 
@@ -189,6 +214,8 @@ class Studio:
         self.play_btn = button(bar, "播放原片", self.play)
         self.preview_btn = button(bar, "预览此段", lambda: self.play(True))
         self.original_btn = button(bar, "打开原片", lambda: self.open(self.video))
+        self.listen_btn = ttk.Checkbutton(bar, text="声音", variable=self.listen)
+        self.listen_btn.pack(side="left")
         self.clock = label(bar, "00:00.0  /  00:00.0", MINT, 13)
         self.clock.pack(side="right")
         self.caption = label(player, "窗口静音预览，打开原片可听声音。", MUTED, 13)
@@ -239,7 +266,13 @@ class Studio:
 
         heading = row(outer, 12)
         label(heading, "原片时间轴", INK, 15, True).pack(side="left")
-        label(heading, "点按定位，拖动绿色手柄调整起止时间。输入框单位为秒。", MUTED, 13).pack(side="left", padx=14)
+        label(heading, "点按定位，拖动两端裁切。", MUTED, 13).pack(side="left", padx=12)
+        self.insert_btn = button(heading, "新增", self.insert)
+        self.split_btn = button(heading, "切开", self.split)
+        self.up_btn = button(heading, "上移", lambda: self.reorder(-1))
+        self.down_btn = button(heading, "下移", lambda: self.reorder(1))
+        self.edit_btn = button(heading, "字幕与标题", self.edit_text)
+        self.delete_btn = button(heading, "删段", self.remove)
         self.track = tk.Canvas(outer, bg=PANEL, height=80, highlightthickness=0)
         self.track.pack(fill="x", pady=(7, 0))
         self.track.bind("<Configure>", lambda _: self.draw())
@@ -264,7 +297,13 @@ class Studio:
     def update_controls(self):
         has_source, selected = bool(self.video), bool(self.takes)
         groups = [
-            (True, [self.pick_btn, self.demo_btn, self.seconds, self.limit]),
+            (True, [self.pick_btn, self.demo_btn, self.seconds, self.limit,
+                    self.options_btn, self.link_btn, self.batch_btn]),
+            (has_source, [self.load_btn, self.insert_btn]),
+            (has_source and self.info["audio"] and shutil.which("ffplay"), [self.listen_btn]),
+            (selected, [self.store_btn, self.split_btn, self.edit_btn, self.delete_btn]),
+            (selected and self.index > 0, [self.up_btn]),
+            (selected and self.index < len(self.takes)-1, [self.down_btn]),
             (has_source, [self.sub_btn, self.play_btn, self.original_btn, self.analyze_btn]),
             (selected, [self.preview_btn, self.start_input, self.end_input, self.keep_btn,
                         self.apply_btn, self.reset_btn, self.portrait_btn]),
@@ -301,7 +340,7 @@ class Studio:
                 return
             try:
                 done(future.result())
-            except (ValueError, OSError, subprocess.SubprocessError) as exc:
+            except (ValueError, OSError, ImportError, RuntimeError, subprocess.SubprocessError) as exc:
                 self.status.set("操作未完成，请检查输入。")
                 messagebox.showerror("拾光", str(exc), parent=self.root)
             self.update_controls()
@@ -337,6 +376,8 @@ class Studio:
 
     def load(self, video, info):
         self.video, self.info = video, info
+        self.settings.update(start="", end="")
+        self.imported_style = None
         self.takes, self.cues, self.result, self.subtitles = [], [], None, None
         self.sub_btn.configure(text="添加字幕")
         self.screen.delete("all")
@@ -359,6 +400,224 @@ class Studio:
             self.position()
             self.status.set(f"字幕已选 {self.subtitles.name}，请重新分析。")
 
+    def dialog(self, title, fields, submit, note=""):
+        window = tk.Toplevel(self.root)
+        window.title(title)
+        window.configure(bg=BG, padx=18, pady=15)
+        window.transient(self.root)
+        window.grab_set()
+        values = {}
+        for i, (key, label, initial, *choices) in enumerate(fields):
+            tk.Label(window, text=label, bg=BG, fg=INK).grid(row=i, column=0, padx=8, pady=4, sticky="w")
+            value = values[key] = tk.StringVar(value=initial)
+            if choices:
+                widget = ttk.Combobox(window, width=36, values=choices[0], textvariable=value, state="readonly")
+            else:
+                widget = tk.Entry(window, width=38, bg=PANEL, fg=INK, insertbackground=INK, textvariable=value)
+            widget.grid(row=i, column=1, pady=4, sticky="ew")
+        if note:
+            tk.Label(window, text=note, bg=BG, fg=MUTED, wraplength=440, justify="left").grid(
+                row=len(fields), columnspan=2, pady=10)
+
+        def apply():
+            try:
+                submit({key: value.get().strip() for key, value in values.items()})
+            except (ValueError, OSError, KeyError, TypeError) as exc:
+                messagebox.showerror("拾光", str(exc), parent=window)
+                return
+            window.destroy()
+
+        ttk.Button(window, text="取消", command=window.destroy).grid(row=len(fields)+1, column=0, pady=8)
+        ttk.Button(window, text="确定", command=apply, style="Accent.TButton").grid(
+            row=len(fields)+1, column=1, pady=8, sticky="e")
+        window.bind("<Escape>", lambda _: window.destroy())
+
+    def options(self):
+        labels = {
+            "start": "分析起点（秒）", "end": "分析终点（秒）", "keywords": "关键词（空格分隔）",
+            "model": "字幕模型", "vision": "看图模型", "asr": "语音识别模型", "translate": "译文语言",
+            "layout": "画幅", "follow": "构图跟踪", "style": "烧录样式",
+        }
+        choices = {"layout": ["original", "portrait", "square", "split"],
+                   "follow": ["", "motion", "face"], "style": ["", *PROFILES]}
+        fields = [(key, label, self.settings[key], *([choices[key]] if key in choices else []))
+                  for key, label in labels.items()]
+
+        if self.portrait.get():
+            fields = [(k, label, "portrait" if k=="layout" else v, *choices) for k,label,v,*choices in fields]
+
+        def submit(data):
+            if self.video:
+                section(self.info, float(data["start"]) if data["start"] else None,
+                        float(data["end"]) if data["end"] else None)
+            self.portrait.set(data["layout"] == "portrait")
+            if data["layout"] == "portrait":
+                data["layout"] = "original"
+            self.settings = data
+            self.imported_style = None
+            self.status.set("设置已更新。更改了分析参数时，请重新分析。")
+
+        self.dialog("剪辑设置", fields, submit, "留空即使用本地规则。填写字幕或看图模型后，分析时会把字幕或抽样画面发往已配置的模型地址。"
+                    "外部字幕优先于语音识别。画幅可选原画、竖屏、方形、上下分屏。跟踪可选运动或最大人脸。")
+
+    def link(self):
+        def submit(data):
+            url = data["url"]
+            if not url.startswith(("https://", "http://", "rtmp://", "rtmps://", "srt://")):
+                raise ValueError("请输入视频或直播流地址。")
+            limit = int(data["duration"]) if data["duration"] else None
+            folder = filedialog.askdirectory(parent=self.root, title="选择下载文件夹")
+            if not folder:
+                return
+
+            def download():
+                with tempfile.TemporaryDirectory(dir=folder) as work:
+                    origin = source_file(url, Path(work), limit)
+                    dest = Path(folder) / origin.name
+                    if dest.exists():
+                        raise ValueError(f"{dest.name} 已经存在，请换一个文件夹。")
+                    info = inspect(origin)
+                    origin.rename(dest)
+                    return dest, info
+            self.job("正在读取链接…", download, lambda result: self.load(*result))
+
+        self.dialog("链接和直播", [("url", "视频或直播地址", ""), ("duration", "录制秒数", "")], submit,
+                    "点播视频留空录制秒数。直播请填写 1–86400 秒，完成后原始录像留在所选文件夹。")
+
+    def batch(self):
+        folder = filedialog.askdirectory(parent=self.root, title="选择录制完成的录像文件夹")
+        if not folder:
+            return
+        source = Path(folder)
+        destination = source / "拾光批量输出"
+
+        def ready(rows):
+            done = sum(r["status"] == "ready" for r in rows)
+            self.status.set(f"已完成 {done} / {len(rows)} 个任务。详见「拾光批量输出」中的 queue.json。")
+
+        self.job("正在逐个处理录像…", lambda: batch(source, destination), ready)
+
+    def insert(self):
+        if len(self.takes) >= 100:
+            self.status.set("一个工程最多保留 100 段。")
+            return
+        a = min(self.cursor, max(0, self.duration-.1))
+        try:
+            length = int(self.length.get())
+            if not 1 <= length <= 600:
+                raise ValueError
+        except ValueError:
+            self.status.set("每段时长须为 1–600 秒。")
+            return
+        b = min(a + length, self.duration)
+        item = Take({"start": a, "end": b}, a, b)
+        self.index = self.index+1 if self.takes else 0
+        self.takes.insert(self.index, item)
+        self.refresh()
+
+    def split(self):
+        item = self.current
+        if len(self.takes) >= 100 or not item.start+.1 <= self.cursor <= item.end-.1:
+            self.status.set("请在所选片段内部点一个切分位置，左右至少各留 0.1 秒。")
+            return
+        self.stop()
+        left, right = item.clip(), item.clip()
+        left["end"] = right["start"] = self.cursor
+        for data in (left, right):
+            data.pop("track", None)
+        self.takes[self.index:self.index+1] = [
+            Take(left, item.start, self.cursor, item.keep), Take(right, self.cursor, item.end, item.keep)]
+        self.refresh()
+        self.status.set("已按播放头位置切成两段。")
+
+    def reorder(self, delta):
+        to = self.index+delta
+        self.takes[to], self.takes[self.index] = self.current, self.takes[to]
+        self.index = to
+        self.refresh()
+
+    def remove(self):
+        self.stop()
+        self.takes.pop(self.index)
+        self.index = max(0, min(self.index, len(self.takes)-1))
+        self.refresh()
+
+    def edit_text(self):
+        take = self.current
+        index = next((i for i, cue in enumerate(self.cues) if cue.start <= self.cursor < cue.end), None)
+        cue = self.cues[index] if index is not None else Cue(take.start, take.end, "")
+        self.stop()
+
+        def submit(values):
+            focus = float(values["focus"])
+            if not 0 <= focus <= 1:
+                raise ValueError("水平焦点为 0 到 1，0.5 居中。")
+            if focus != take.original.get("focus", .5):
+                take.original.pop("track", None)
+            take.original["title"] = values["title"]
+            take.original["focus"] = focus
+            line = values["text"].replace("\\n", "\n")
+            if index is not None:
+                if line:
+                    self.cues[index] = replace(cue, text=line)
+                else:
+                    self.cues.pop(index)
+            elif line:
+                self.cues.append(replace(cue, text=line))
+                self.cues.sort(key=lambda c: c.start)
+            self.refresh()
+            self.position()
+
+        self.dialog("字幕与标题", [
+            ("title", "封面标题", take.original.get("title", "")),
+            ("focus", "水平焦点（0–1）", str(take.original.get("focus", .5))),
+            ("text", "播放头处字幕", cue.text.replace("\n", "\\n")),
+        ], submit, "清空文字会删除当前字幕。播放头没有字幕时，新增内容覆盖本段时长。输入 \\n 可换行。")
+
+    def save_session(self):
+        if not self.apply(preview=False):
+            return
+        path = filedialog.asksaveasfilename(parent=self.root, title="保存工程", defaultextension=".json",
+                                            filetypes=[("JSON 工程", "*.json")])
+        if not path:
+            return
+        data = {
+            "duration": self.duration, "layout": "portrait" if self.portrait.get() else self.settings["layout"],
+            "style": self.imported_style or read_style(self.settings["style"]),
+            "captions": [asdict(c) for c in self.cues],
+            "clips": [{**t.clip(), "keep": t.keep} for t in self.takes],
+        }
+        file = Path(path)
+        if file.suffix.lower() != ".json" or file.resolve() == self.video.resolve():
+            self.status.set("请把工程保存为新的 JSON 文件。")
+            return
+        file.write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+        self.status.set(f"工程已保存至 {file.name}")
+
+    def read_session(self):
+        path = filedialog.askopenfilename(parent=self.root, title="读取工程", filetypes=[("JSON 工程", "*.json")])
+        if not path:
+            return
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+            check_plan(data["clips"], self.duration)
+            cues = load_cues(data.get("captions", []))
+            items = [Take(c, c["start"], c["end"], c.get("keep", True)) for c in data["clips"]]
+            style = validate(data["style"]) if data.get("style") else None
+            layout = data.get("layout", "original")
+            if layout not in ("original", "square", "portrait", "split"):
+                raise ValueError("无效画幅。")
+        except (OSError, KeyError, ValueError, AttributeError, TypeError) as exc:
+            messagebox.showerror("读取失败", str(exc), parent=self.root)
+            return
+        self.takes, self.cues, self.index = items, cues, 0
+        self.imported_style = style
+        self.settings.update(layout="original" if layout == "portrait" else layout, style="", follow="")
+        self.portrait.set(layout == "portrait")
+        self.refresh()
+        self.seek((self.current.start + self.current.end)/2)
+        self.status.set(f"已载入 {len(items)} 段，修改后可再次保存工程。")
+
     def find(self):
         try:
             length, count = int(self.length.get()), int(self.count.get())
@@ -376,7 +635,7 @@ class Studio:
             self.status.set("选择片段预览，空格切换保留。导出时按列表顺序合并。")
 
         self.job("正在分析画面、声音和字幕…",
-                 lambda: analyze(self.video, self.info, self.subtitles, length, count), ready)
+                 lambda: analyze(self.video, self.info, self.subtitles, length, count, self.settings.copy()), ready)
 
     def refresh(self):
         self.list.delete(0, "end")
@@ -522,6 +781,10 @@ class Studio:
 
     def stop(self):
         self.stop_event.set()
+        if self.audio is not None:
+            if self.audio.poll() is None:
+                self.audio.terminate()
+            self.audio = None
         self.frames = deque()
         self.drag = None
         self.playing = False
@@ -535,6 +798,10 @@ class Studio:
         self.playing = until is not None
         self.update_controls()
         at = min(at, max(0, self.duration - .08))
+        if until is not None and self.listen.get() and self.info["audio"] and shutil.which("ffplay"):
+            self.audio = subprocess.Popen(["ffplay", "-loglevel", "error", "-nodisp", "-autoexit", "-ss",
+                                           str(at), "-t", str(until-at), str(self.video)],
+                                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
         Thread(target=decode, args=(self.video, at, until, self.frames, self.stop_event), daemon=True).start()
 
     def play(self, selection=False):
@@ -549,7 +816,7 @@ class Studio:
     def position(self):
         self.clock.configure(text=f"{clock(self.cursor)}  /  {clock(self.duration)}")
         line = next((c.text for c in self.cues if c.start <= self.cursor < c.end), "")
-        self.caption.configure(text=line or "窗口静音预览，打开原片可听声音。")
+        self.caption.configure(text=line or "可选中「声音」同步试听带音轨的视频。")
         self.draw()
 
     def poll(self):
@@ -578,12 +845,15 @@ class Studio:
             return
         clips = [t.clip() for t in self.takes if t.keep]
         portrait = self.portrait.get()
+        layout = "portrait" if portrait else self.settings["layout"]
+        style = self.imported_style or read_style(self.settings["style"])
+        follow = self.settings["follow"] or None
 
         def ready(result):
             self.result = result
             self.status.set(f"已保存 {result.name}，点「打开成片」播放。")
 
-        self.job("正在导出 MP4…", lambda: render(self.video, self.info, clips, self.cues, portrait, Path(path)), ready)
+        self.job("正在导出 MP4…", lambda: render(self.video, self.info, clips, self.cues, portrait, Path(path), layout, style, follow), ready)
 
     def open(self, path):
         try:

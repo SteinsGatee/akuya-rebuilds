@@ -40,7 +40,10 @@ async function run(mode) {
   await page.clock.install({ time: start })
   await page.clock.pauseAt(start + 1000)
   const spec = preset(mode)
-  if (arcade(mode)) spec.goal = 3
+  if (arcade(mode)) {
+    spec.goal = 3
+    spec.seconds = 15
+  }
   const file = join(folder, mode + '.html')
   await writeFile(file, playable(spec, engine))
   await page.goto(pathToFileURL(file).href)
@@ -57,6 +60,7 @@ async function run(mode) {
   await click('继续游戏')
   await click('重玩')
   assert.equal(await state(), 'play')
+  await capture('active-start')
   if (mode === 'catch') {
     await wait(1900)
     await score(1)
@@ -144,6 +148,97 @@ async function run(mode) {
         await wait(45)
       }
   }
+  const label = () => page.locator('canvas').getAttribute('aria-label')
+  if (mode === 'stack') {
+    for (const delay of [945, 925, 898]) {
+      await wait(delay)
+      await key('Space')
+    }
+  }
+  if (mode === 'channel') {
+    await wait(1540)
+    await key('ArrowRight')
+    await wait(1450)
+    await key('ArrowLeft')
+    await wait(1540)
+  }
+  if (mode === 'glider') {
+    for (let i = 0; i < 7; i++) {
+      if ((await state()) !== 'play') break
+      await tap(210, 320)
+      await wait(850)
+    }
+  }
+  if (mode === 'aim') {
+    await key('Space')
+    await wait(1800)
+    await tap(170, 270)
+    await wait(1470)
+    await key('Space')
+    await wait(480)
+  }
+  if (mode === 'rebound') {
+    for (let step = 0; step < 34 && (await state()) === 'play'; step++) {
+      await wait(250)
+      if ((await state()) === 'play') await tap(Number((await label()).match(/\d+/)[0]), 460)
+    }
+  }
+  if (mode === 'balance') {
+    await key('ArrowLeft')
+    await wait(3220)
+  }
+  if (mode === 'tower') {
+    for (let i = 0; i < 23 && (await state()) === 'play'; i++) {
+      await wait(200)
+      const [row, target] = (await label()).match(/\d+/g).map(Number)
+      if (row !== target) await tap(94, 183 + 110 * (target - 1))
+    }
+  }
+  if (mode === 'echo') {
+    for (let round = 0; round < 4; round++) {
+      let previous = ''
+      const seen = []
+      for (let i = 0; i < 50; i++) {
+        await wait(95)
+        const s = await label()
+        if (s === '轮到你') break
+        if (s !== previous && s.startsWith('亮起')) seen.push(s.at(-1))
+        previous = s
+      }
+      assert.equal(seen.length, round + 2)
+      for (const choice of seen) await key(choice)
+    }
+  }
+  if (mode === 'hanoi') for (const k of '13123213212313') await key(k)
+  if (mode === 'picture') {
+    const rows = ['01010', '11111', '11111', '01110', '00100']
+    for (let i = 0; i < 25; i++)
+      if (rows.join('')[i] === '1') await tap(121 + (i % 5) * 58, 187 + Math.floor(i / 5) * 58)
+  }
+  if (mode === 'warehouse') {
+    await click('向上')
+    await key('ArrowUp')
+  }
+  if (mode === 'route')
+    for (const d of 'RRDLLDRR') await key({ R: 'ArrowRight', D: 'ArrowDown', L: 'ArrowLeft' }[d])
+  if (mode === 'fuse')
+    for (let i = 0; i < 16; i += 2) await tap(82 + (i % 4) * 85, 172 + Math.floor(i / 4) * 85)
+  if (mode === 'slide')
+    for (const i of [5, 4, 7, 6, 3, 4, 7, 8]) await tap(96 + (i % 3) * 113, 186 + Math.floor(i / 3) * 113)
+  if (mode === 'math') {
+    for (let i = 0; i < 6; i++) {
+      await wait(35)
+      const [a, op, b, , ...choices] = (await label()).split(' ')
+      const answer = op === '+' ? +a + +b : op === '-' ? a - b : a * b
+      await key(String(1 + choices.indexOf(String(answer))))
+    }
+  }
+  if (mode === 'story') {
+    await key('1')
+    await key('1')
+    await key('1')
+  }
+  if (mode === 'voyage') for (const k of '13113121') await key(k)
   assert.equal(await state(), 'won', mode + ' score ' + (await page.locator('#score').textContent()))
   await capture('won')
   await click('再玩一次')
@@ -151,7 +246,15 @@ async function run(mode) {
   assert.equal(await state(), 'play')
   if (arcade(mode)) {
     await score(0)
-    await wait(6600)
+    if (mode === 'balance') {
+      for (let i = 0; i < 35 && (await state()) === 'play'; i++) {
+        await key('ArrowRight')
+        await key('ArrowRight')
+        await key('ArrowRight')
+        await wait(275)
+      }
+    }
+    await wait(15900)
     assert.equal(await state(), 'lost')
     await capture('lost')
     await click('再玩一次')
@@ -161,7 +264,7 @@ async function run(mode) {
   await page.close()
 }
 try {
-  for (const mode of Object.keys(modes)) await run(mode)
+  for (const mode of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(modes)) await run(mode)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

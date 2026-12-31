@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id":"4C9CC4F4-2B66-4A90-BBFF-DE37A242FD5A",
+      "name":"江边测试点",
+      "group":"离线回归",
+      "note":"检查静止状态与海拔。",
+      "points":[{"lat":31.24,"lon":121.49,"altitude":4}]
+    },
+    {
+      "id":"CF36080B-63CC-4DCF-AB36-302ED1A88B1D",
+      "name":"虚构四边路线",
+      "group":"离线回归",
+      "note":"选闭环模式可测试回到起点。",
+      "points":[
+        {"lat":31.24,"lon":121.49,"altitude":3},
+        {"lat":31.24,"lon":121.4911,"altitude":4},
+        {"lat":31.2407,"lon":121.4911,"altitude":4},
+        {"lat":31.2407,"lon":121.49,"altitude":3}
+      ]
+    }
+  ]
+}

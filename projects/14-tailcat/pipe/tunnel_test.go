@@ -1,4 +1,4 @@
-package main
+package pipe
 
 import (
 	"bytes"
@@ -51,7 +51,7 @@ func TestTwoPeers(t *testing.T) {
 			c, e := l.Accept()
 			if e == nil {
 				defer c.Close()
-				e = receive(c, &dest)
+				e = Receive(c, &dest)
 			}
 			done <- e
 		}()
@@ -62,7 +62,7 @@ func TestTwoPeers(t *testing.T) {
 			t.Fatal(err)
 		}
 		c.SetDeadline(time.Now().Add(12 * time.Second))
-		if err := transmit(c, bytes.NewReader(src)); err != nil {
+		if err := Transmit(c, bytes.NewReader(src)); err != nil {
 			t.Fatal(err)
 		}
 		c.Close()
@@ -89,7 +89,7 @@ func TestTruncated(t *testing.T) {
 	a, b := net.Pipe()
 	defer a.Close()
 	go func() { b.Write([]byte{0, 5, 0, 1}); b.Close() }()
-	if err := receive(a, io.Discard); err == nil {
+	if err := Receive(a, io.Discard); err == nil {
 		t.Fatal("truncated stream accepted")
 	}
 }
