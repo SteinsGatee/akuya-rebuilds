@@ -62,10 +62,12 @@ func TestTwoPeers(t *testing.T) {
 			t.Fatal(err)
 		}
 		c.SetDeadline(time.Now().Add(12 * time.Second))
-		if err := Transmit(c, bytes.NewReader(src)); err != nil {
-			t.Fatal(err)
-		}
+		err = Transmit(c, bytes.NewReader(src))
 		c.Close()
+		if err != nil {
+			stats := b.stack.Stats().TCP
+			t.Fatalf("transfer of %d bytes: %v (retransmits=%d timeouts=%d)", len(src), err, stats.Retransmits.Value(), stats.Timeouts.Value())
+		}
 		if err := <-done; err != nil {
 			t.Fatal(err)
 		}

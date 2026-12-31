@@ -120,6 +120,22 @@ func openWithBind(priv key.NodePrivate, peer key.NodePublic, port int, to netip.
 		TransportProtocols: []stack.TransportProtocolFactory{tcp.NewProtocol},
 	})
 	fail := func(err tcpip.Error) (*tunnel, error) { stop(); s.Destroy(); return nil, errors.New(err.String()) }
+	// Direct loopback has no physical link to pace it. A megabyte-sized TCP
+	// write queue can overrun the local UDP socket before its reader runs.
+	// Only bound local transfers. Remote and relayed paths need window growth.
+	localUDP := to.Addr().IsLoopback()
+	if b, ok := transport.(*binding); ok {
+		// Invited sessions use a virtual address for the WireGuard label.
+		localUDP = b.relay == nil && b.candidate.Addr().IsLoopback()
+	}
+	if localUDP {
+		window := tcpip.TCPSendBufferSizeRangeOption{
+			Min: tcp.MinBufferSize, Default: 64 << 10, Max: 64 << 10,
+		}
+		if err := s.SetTransportProtocolOption(tcp.ProtocolNumber, &window); err != nil {
+			return fail(err)
+		}
+	}
 	if err := s.CreateNIC(1, n.link); err != nil {
 		return fail(err)
 	}
