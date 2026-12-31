@@ -55,6 +55,7 @@ function useTracker() {
     finally {clearTimeout(timeout); active.current = null}
   }
   useEffect(() => {
+    if (location.protocol === 'file:') return
     sync()
     const timer = setInterval(() => { if (!document.hidden) sync() }, 15*60*1000)
     return () => {clearInterval(timer); active.current?.abort()}

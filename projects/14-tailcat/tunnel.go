@@ -102,6 +102,10 @@ func (t *tunnel) Port() (int, error) {
 }
 
 func openTunnel(priv key.NodePrivate, peer key.NodePublic, port int, to netip.AddrPort, sending bool) (*tunnel, error) {
+	return openWithBind(priv, peer, port, to, sending, conn.NewDefaultBind())
+}
+
+func openWithBind(priv key.NodePrivate, peer key.NodePublic, port int, to netip.AddrPort, sending bool, transport conn.Bind) (*tunnel, error) {
 	if priv.IsZero() || peer.IsZero() || priv.Public() == peer || port < 0 || port > 65535 {
 		return nil, errors.New("invalid identity, peer or port")
 	}
@@ -124,7 +128,7 @@ func openTunnel(priv key.NodePrivate, peer key.NodePublic, port int, to netip.Ad
 		return fail(err)
 	}
 	s.SetRouteTable([]tcpip.Route{{Destination: header.IPv4EmptySubnet, NIC: 1}})
-	dev := device.NewDevice(n, conn.NewDefaultBind(), device.NewLogger(device.LogLevelSilent, ""))
+	dev := device.NewDevice(n, transport, device.NewLogger(device.LogLevelSilent, ""))
 	t := &tunnel{s, dev}
 	config := fmt.Sprintf("private_key=%s\nlisten_port=%d\npublic_key=%s\nallowed_ip=%s/32\n",
 		priv.UntypedHexString(), port, peer.UntypedHexString(), remote.Addr.String())

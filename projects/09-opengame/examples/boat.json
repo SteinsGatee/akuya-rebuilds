@@ -1,0 +1,10 @@
+{
+  "mode": "catch",
+  "title": "潮汐收信人",
+  "theme": "tide",
+  "goal": 7,
+  "lives": 3,
+  "seconds": 50,
+  "speed": 100,
+  "seed": 37
+}

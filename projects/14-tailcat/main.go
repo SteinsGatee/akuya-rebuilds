@@ -21,7 +21,8 @@ import (
 
 const help = `paperpipe keygen KEYFILE
 paperpipe receive -key KEYFILE -peer PUBLICKEY -from IP:4849 > output
-paperpipe send -key KEYFILE -peer PUBLICKEY -to IP:4848 < input`
+paperpipe send -key KEYFILE -peer PUBLICKEY -to IP:4848 < input
+For DERP, replace -from or -to with -relay https://your-host/derp on both ends.`
 
 func keygen(path string) error {
 	k := key.NewNode()
@@ -128,6 +129,7 @@ func run(args []string) error {
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	identity := flags.String("key", "", "local private key file")
 	peerText := flags.String("peer", "", "other computer's public nodekey")
+	relay := flags.String("relay", "", "HTTPS DERP URL instead of a peer address")
 	var to string
 	var port int
 	if args[0] == "receive" {
@@ -155,12 +157,20 @@ func run(args []string) error {
 	if peer.UnmarshalText([]byte(*peerText)) != nil {
 		return errors.New("invalid public nodekey")
 	}
-	remote, err := netip.ParseAddrPort(to)
-	if err != nil || remote.Port() == 0 || port < 1 {
-		return errors.New("expected peer IP:PORT and local port")
-	}
 	sending := args[0] == "send"
-	t, err := openTunnel(priv, peer, port, remote, sending)
+	var t *tunnel
+	if *relay != "" {
+		if to != "" || flags.Lookup("port").Value.String() != flags.Lookup("port").DefValue {
+			return errors.New("use one transport: DERP or direct UDP")
+		}
+		t, err = relayTunnel(priv, peer, *relay, sending)
+	} else {
+		remote, parseErr := netip.ParseAddrPort(to)
+		if parseErr != nil || remote.Port() == 0 || port < 1 {
+			return errors.New("expected peer IP:PORT and local port")
+		}
+		t, err = openTunnel(priv, peer, port, remote, sending)
+	}
 	if err != nil {
 		return err
 	}
@@ -180,11 +190,15 @@ func run(args []string) error {
 		return err
 	}
 	defer listener.Close()
-	actual, err := t.Port()
-	if err != nil {
-		return err
+	if *relay != "" {
+		fmt.Fprintln(os.Stderr, "connected to DERP, waiting for peer")
+	} else {
+		actual, err := t.Port()
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "listening on UDP %d\n", actual)
 	}
-	fmt.Fprintf(os.Stderr, "listening on UDP %d\n", actual)
 	c, err := listener.Accept()
 	if err != nil {
 		return err

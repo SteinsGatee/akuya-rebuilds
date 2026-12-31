@@ -1,6 +1,6 @@
 # Cutplane · 无头零件建模
 
-用 JSON 描述零件，Rust 命令行或 MCP 服务负责建模、检查和渲染。下图是[六步做出的法兰](examples/hub.json)，可以在 GitHub [打开 STL 旋转查看](examples/hub.stl)。第二个例子是[带十字槽和六边形孔的支架](examples/clip.json)。
+用 JSON 描述零件，Rust 命令行或 MCP 服务负责建模、检查和渲染。下图是[六步做出的法兰](examples/hub.json)，可以在 GitHub [打开 STL 旋转查看](examples/hub.stl)。第二个例子是[带开槽和六边形孔的支架](examples/clip.json)。
 
 | 法兰 | 支架 |
 | --- | --- |

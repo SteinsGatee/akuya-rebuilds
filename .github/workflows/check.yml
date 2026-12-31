@@ -16,18 +16,26 @@ jobs:
       - name: Prepare the media and virtual display tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg xvfb xauth fonts-noto-cjk
+          sudo apt-get install -y --no-install-recommends ffmpeg xvfb xauth fonts-noto-cjk python3-tk
           python -m pip install -r projects/06-crossdesk/requirements.txt
       - name: 01 · Local clip and subtitle pipeline
         working-directory: projects/01-autoclip
         run: sh test.sh
+      - name: 01 · Desktop timeline
+        working-directory: projects/01-autoclip
+        run: xvfb-run -a python3 -m unittest -v test_studio
       - name: Browser and plugin projects
         run: |
-          for project in 02-unslop 04-portwatch-vi 06-crossdesk 11-plugins 13-pixelfx 15-ego-lite 20-claude-animated-shorts; do
+          for project in 02-unslop 04-portwatch-vi 06-crossdesk 09-opengame 11-plugins 13-pixelfx 15-ego-lite 20-claude-animated-shorts; do
             echo "::group::$project"
             (cd "projects/$project" && npm ci && sh test.sh)
             echo "::endgroup::"
           done
+      - name: Test the downloadable archive offline
+        run: |
+          python3 tools/verify_catalog.py
+          node tools/check_previews.mjs
+          (cd projects/11-plugins && node bench.mjs check ../08-stitch-skills)
       - name: 06 · Native capture and input in an isolated virtual display
         working-directory: projects/06-crossdesk
         run: python verify_x11.py
@@ -104,6 +112,13 @@ jobs:
         if: runner.os == 'macOS'
         working-directory: projects/12-reloc
         run: sh test.sh
+      - name: 12 · iOS simulator app
+        if: runner.os == 'macOS'
+        working-directory: projects/12-reloc
+        run: |
+          xcodebuild -quiet -project App/RouteCast.xcodeproj -scheme RouteCastDemo \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/RouteCastDerived" CODE_SIGNING_ALLOWED=NO build
       - name: 16 + 17 · Mach-O program talking to the Darwin service
         if: runner.os == 'macOS'
         working-directory: projects/16-xnulinux
