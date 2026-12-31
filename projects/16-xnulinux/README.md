@@ -30,6 +30,20 @@ make clean
 
 `--device` 将调用帧发到 `/dev/akdarwin`。设备未加载时直接报错。内核测试会额外打开第二个会话，检查它读不到第一个会话的消息。单独编译可用 `make module KDIR=/path/to/kernel/build`。
 
+## 执行一个真正的 ARM64 Mach-O
+
+[parcel.S](parcel.S) 是一份独立的 Mac 汇编程序。它先向内核查询系统名，然后申请一个 Mach 端口，把这个名字通过该端口发给自己，再把收到的字节写到标准输出。正确时只打印 `Darwin`。
+
+这个例子可选用同仓库的 [第 17 项](../17-wsm) 仿真 CPU。需要 Python、Unicorn 和 Clang，Linux 构建还需要 LLVM 的 `ld64.lld`。也可以直接从 Mac 复制已编译的 `build/parcel` 到 Linux。
+
+```sh
+python3 -m pip install -r ../17-wsm/requirements.txt
+make test-guest
+python3 run_macho.py build/parcel
+```
+
+在已加载模块并可访问设备的 Linux 测试机里，用 `python3 run_macho.py --device build/parcel` 验证内核路径。程序通过 `svc #0x80` 发起 Darwin 调用。[run_macho.py](run_macho.py) 负责在客户内存与调用帧之间复制参数，`client frames` 保持同一个设备会话。输入输出与退出由仿真器处理，其余原始陷入交给第 16 项。只运行自己构建或信任的程序。
+
 ## 调用约定
 
 [darwin.h](darwin.h) 中的 `dw_frame` 包含参数寄存器 x0 到 x7、调用号 x16、进位标志和一个 1 KiB 数据区。指针参数使用数据区内偏移，0 表示空指针。用户程序通过 `ioctl(fd, DW_TRAP, &frame)` 传进整个帧。BSD 失败时设置进位标志并把 Darwin 错误号放入 x0。Mach 调用直接在 x0 返回状态或端口名。

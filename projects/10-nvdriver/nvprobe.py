@@ -164,6 +164,12 @@ def pretty(report):
     def value(v):
         return "—" if v is None else f"{v:g}"
 
+    def capacity(n):
+        for unit in ("B", "KiB", "MiB", "GiB"):
+            if n < 1024 or unit == "GiB":
+                return f"{n:g} {unit}"
+            n /= 1024
+
     print("NVIDIA 模块", report["kernel"] or "未读到版本")
     for problem in report["findings"]:
         print("  ·", problem)
@@ -171,7 +177,7 @@ def pretty(report):
         card, probe, metrics = device["pci"], device["probe"], device["metrics"]
         print(address, metrics["name"] if metrics else "NVIDIA")
         if card:
-            bars = ", ".join(f"BAR{i} {n/1048576:g} MiB" for i, n in enumerate(card["bars"]) if n)
+            bars = ", ".join(f"BAR{i} {capacity(n)}" for i, n in enumerate(card["bars"]) if n)
             print("  10de:" + card["device"], card["driver"] or "未绑定", bars)
             print("  PCIe", card["speed"] or "—", "x" + (card["width"] or "—"))
         if probe:

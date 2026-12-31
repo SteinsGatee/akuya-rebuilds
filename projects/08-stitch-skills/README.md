@@ -11,7 +11,7 @@
 
 ## 离线试用
 
-只需要 Python 3.11 以上。下面的命令不发送请求。
+只需要 Python 3.11 以上。下面的命令只在本机运行，无需连接 Stitch。
 
 ```sh
 mkdir -p work
@@ -40,6 +40,6 @@ python3 skills/stitch-roundtrip/scripts/stitch.py call work/request.json > work/
 python3 skills/stitch-roundtrip/scripts/stitch.py unpack work/result.json work/export
 ```
 
-`call` 也可读取自己写的 `{"name":"工具名","arguments":{}}`。脚本先核对工具是否存在和必填项，复杂约束由服务端验证。`unpack` 仅处理直接内嵌的 HTML、CSS、PNG、JPEG 和 WebP。生成响应若只含引用，先按当前工具列表读回文件，再对读回结果执行 `unpack`。保留原始响应，避免把带签名的资源地址提交到仓库。
+`call` 也可读取自己写的 `{"name":"工具名","arguments":{}}`。脚本先核对工具是否存在和必填项，复杂约束由服务端验证。`unpack` 仅处理直接内嵌的 HTML、CSS、PNG、JPEG 和 WebP。生成响应若只含引用，先用 v2 的 `file_get` 读取画布节点所指的 HTML 路径，或用 v1 的 `download_file` 读取文件资源名，再对读回结果执行 `unpack`。保留原始响应，避免把带签名的资源地址提交到仓库。
 
 把需要的技能目录整体复制到项目的 `.agents/skills/` 或 `.claude/skills/` 即可独立使用。本目录也带有 `.cursor-plugin/plugin.json`。如已连接官方 MCP，可以直接由 Agent 调用服务，并用本地脚本整理结果。

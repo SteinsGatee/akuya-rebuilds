@@ -116,7 +116,9 @@ class MacProcess:
         pc = cpu.reg_read(UC_ARM64_REG_PC)
         if interrupt != 2 or cpu.mem_read(pc - 4, 4) != b"\x01\x10\x00\xd4":
             raise Unsupported(f"未实现的 ARM64 陷入 {interrupt}")
-        number = signed(cpu.reg_read(UC_ARM64_REG_X16), 32)
+        self.handle_syscall(cpu, signed(cpu.reg_read(UC_ARM64_REG_X16), 32))
+
+    def handle_syscall(self, cpu, number):
         a, b, c = [cpu.reg_read(UC_ARM64_REG_X0 + i) for i in range(3)]
         if number == 1:
             self.finish(a)

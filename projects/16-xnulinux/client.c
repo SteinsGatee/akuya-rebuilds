@@ -1,5 +1,5 @@
-#define _DARWIN_C_SOURCE
 // SPDX-License-Identifier: GPL-2.0
+#define _DARWIN_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #include "darwin.h"
 #include <fcntl.h>
@@ -13,17 +13,11 @@ static int fd = -1;
 static struct dw_task task;
 static struct dw_frame frame;
 
-static dw_long call(int trap, dw_long a, dw_long b, dw_long c, dw_long d, dw_long e)
+static void dispatch(void)
 {
     struct timespec now, mono;
     struct dw_host host;
 
-    frame.x16 = trap;
-    frame.x[0] = a;
-    frame.x[1] = b;
-    frame.x[2] = c;
-    frame.x[3] = d;
-    frame.x[4] = e;
     if (fd >= 0) {
         if (ioctl(fd, DW_TRAP, &frame) < 0) {
             perror("DW_TRAP");
@@ -41,6 +35,31 @@ static dw_long call(int trap, dw_long a, dw_long b, dw_long c, dw_long d, dw_lon
         };
         dw_dispatch(&task, &frame, &host);
     }
+}
+
+static int frames(void)
+{
+    size_t n;
+    _Static_assert(sizeof(frame) == 1104, "unexpected Darwin frame layout");
+    while ((n = fread(&frame, 1, sizeof(frame), stdin)) != 0) {
+        if (n != sizeof(frame))
+            return 2;
+        dispatch();
+        if (fwrite(&frame, sizeof(frame), 1, stdout) != 1 || fflush(stdout))
+            return 1;
+    }
+    return ferror(stdin) ? 1 : 0;
+}
+
+static dw_long call(int trap, dw_long a, dw_long b, dw_long c, dw_long d, dw_long e)
+{
+    frame.x16 = trap;
+    frame.x[0] = a;
+    frame.x[1] = b;
+    frame.x[2] = c;
+    frame.x[3] = d;
+    frame.x[4] = e;
+    dispatch();
     return frame.x[0];
 }
 
@@ -195,10 +214,12 @@ int main(int argc, char **argv)
     }
     if (argc <= start || !strcmp(argv[start], "demo"))
         status = demo(argc > start + 1 ? argv[start + 1] : "hello from an inline Mach message");
+    else if (!strcmp(argv[start], "frames"))
+        status = frames();
     else if (!strcmp(argv[start], "selftest"))
         status = selftest();
     else {
-        fprintf(stderr, "usage: %s [--device] [demo [text] | selftest]\n", argv[0]);
+        fprintf(stderr, "usage: %s [--device] [demo [text] | selftest | frames]\n", argv[0]);
         status = 2;
     }
     if (fd >= 0)

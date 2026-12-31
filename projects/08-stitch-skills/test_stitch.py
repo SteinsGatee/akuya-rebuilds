@@ -114,6 +114,21 @@ class TestWorkshop(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             stitch.unpack(content, self.out)
 
+    def test_stitch_v1_image_and_v2_file_get_responses(self):
+        html = "<main>Arrival</main>"
+        png = b"\\x89PNG\\r\\n\\x1a\\n"
+        payload = {"files":[{"path":"screens/home/index.html","content":html},
+                            {"path":"../theme.css","content":"main{color:#123}"}]}
+        response = {"structuredContent":payload, "content":[
+            {"type":"text","text":json.dumps(payload)},
+            {"type":"text","text":json.dumps({"image":base64.b64encode(png).decode()})},
+            {"type":"text","text":json.dumps({"downloadUrl":"https://example.com/private"})}
+        ]}
+        self.assertEqual(stitch.unpack(response, self.out), ["screen-1.html", "screen-2.css", "screen-3.png"])
+        self.assertEqual((self.out / "screen-1.html").read_text(),html)
+        self.assertFalse((self.out.parent / "theme.css").exists())
+        self.assertEqual((self.out / "screen-3.png").read_bytes(),png)
+
     def test_review_and_variants(self):
         first, second = (audit.inspect(Path(f"examples/{name}.html").read_text()) for name in ("first", "second"))
         result = variants.compare(first, second)

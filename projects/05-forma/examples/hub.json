@@ -1,0 +1,10 @@
+{
+  "features": [
+    {"op":"add","z":[0,5],"profile":{"kind":"box","size":[76,52],"radius":7}},
+    {"op":"add","z":[5,9],"profile":{"kind":"circle","radius":21,"segments":96}},
+    {"op":"add","z":[9,17],"profile":{"kind":"circle","radius":14,"segments":96}},
+    {"op":"cut","z":[-1,18],"profile":{"kind":"circle","radius":8,"segments":96}},
+    {"op":"cut","z":[-1,6],"profile":{"kind":"circle","radius":2.5},"at":[[-30,-18],[-30,18],[30,-18],[30,18]]},
+    {"op":"cut","z":[3,6],"profile":{"kind":"circle","radius":4.5},"at":[[-30,-18],[-30,18],[30,-18],[30,18]]}
+  ]
+}

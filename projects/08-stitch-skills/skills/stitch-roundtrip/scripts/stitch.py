@@ -116,28 +116,67 @@ class Client:
         return result
 
 
-def unpack(result, output):
-    """Export only embedded material; never follow a URL from external tool content."""
-    files = []
+def assets(item):
+    """Read MCP content blocks and Stitch's file_get / download_file envelopes."""
+    if isinstance(item, list):
+        for part in item:
+            yield from assets(part)
+        return
+    if not isinstance(item, dict):
+        return
+    if "resource" in item:
+        yield from assets(item["resource"])
+        return
+    if "files" in item:
+        yield from assets(item["files"])
+        return
+    text = item.get("text", item.get("content", item.get("html")))
+    mime = item.get("mimeType", "").split(";")[0].strip()
+    if isinstance(text, str):
+        if mime == "text/css" or str(item.get("path", "")).endswith(".css"):
+            yield "css", text.encode("utf-8")
+        elif mime == "text/html" or str(item.get("path", "")).endswith(".html") or (
+            text.lstrip().lower().startswith(("<!doctype html", "<html"))
+        ):
+            yield "html", text.encode("utf-8")
+        elif text.lstrip().startswith(("{", "[")):
+            try:
+                nested = json.loads(text)
+            except ValueError:
+                return
+            yield from assets(nested)
+        return
+    if isinstance(item.get("image"), str):
+        data = base64.b64decode(item["image"], validate=True)
+        if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+            yield "png", data
+        elif data.startswith(b"\\xff\\xd8"):
+            yield "jpg", data
+        elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+            yield "webp", data
+        return
     extensions = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "text/html": "html", "text/css": "css"}
-    for i, item in enumerate(result.get("content", []), 1):
-        asset = item.get("resource", item)
-        mime = asset.get("mimeType", "").split(";")[0].strip()
-        if mime in extensions:
-            if "text" in asset and mime.startswith("text/"):
-                payload = asset["text"].encode("utf-8")
-            else:
-                payload = base64.b64decode(asset.get("blob", asset.get("data", "")), validate=True)
-            if payload:
-                files.append((f"screen-{i}.{extensions[mime]}", payload))
-        elif item.get("type") == "text" and item["text"].lstrip().lower().startswith(("<!doctype html", "<html")):
-            files.append((f"screen-{i}.html", item["text"].encode("utf-8")))
+    if mime in extensions:
+        data = base64.b64decode(item.get("blob", item.get("data", "")), validate=True)
+        if data:
+            yield extensions[mime], data
+
+
+def unpack(result, output):
+    """Never follow a URL or use a path supplied by an external tool."""
+    if not isinstance(result, dict):
+        raise ValueError("需要 MCP 工具返回的对象")
+    # Some servers provide the same file as structured data and as a JSON text block.
+    files = list(dict.fromkeys(assets([result.get("structuredContent"), result.get("content")])))
     if not files:
         raise ValueError("此结果中没有内嵌 HTML 或图片，请用当前端点的文件读取工具取得内容")
     output.mkdir()
-    for name, data in files:
+    names = []
+    for i, (extension, data) in enumerate(files, 1):
+        name = f"screen-{i}.{extension}"
         (output / name).write_bytes(data)
-    return [name for name, _ in files]
+        names.append(name)
+    return names
 
 
 def main():

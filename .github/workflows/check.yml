@@ -16,14 +16,14 @@ jobs:
       - name: Prepare the media and virtual display tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg xvfb xauth
+          sudo apt-get install -y --no-install-recommends ffmpeg xvfb xauth fonts-noto-cjk
           python -m pip install -r projects/06-crossdesk/requirements.txt
       - name: 01 · Local clip and subtitle pipeline
         working-directory: projects/01-autoclip
         run: sh test.sh
       - name: Browser and plugin projects
         run: |
-          for project in 02-unslop 04-portwatch-vi 06-crossdesk 11-plugins 13-pixelfx 15-ego-lite; do
+          for project in 02-unslop 04-portwatch-vi 06-crossdesk 11-plugins 13-pixelfx 15-ego-lite 20-claude-animated-shorts; do
             echo "::group::$project"
             (cd "projects/$project" && npm ci && sh test.sh)
             echo "::endgroup::"
@@ -65,12 +65,23 @@ jobs:
         with:
           go-version-file: projects/14-tailcat/go.mod
           cache-dependency-path: projects/14-tailcat/go.sum
+      - uses: actions/setup-node@v7
+        with: {node-version: 24}
+      - name: 03 · Rust migration and differential replay
+        run: cd projects/03-rust-anything && sh test.sh
+      - name: 05 · Solid modelling, export and MCP
+        run: cd projects/05-forma && sh test.sh
       - name: 08 · Stitch tool protocol
         run: cd projects/08-stitch-skills && sh test.sh
       - name: 14 · Encrypted transfer between separate processes
         run: cd projects/14-tailcat && sh test.sh
       - name: 18 · Tool gateway
         run: cd projects/18-treg && sh test.sh
+      - name: 19 · CPU inference, batching and streaming
+        working-directory: projects/19-deepinfer
+        run: |
+          python -m pip install -r requirements.txt
+          sh test.sh
   native:
     strategy:
       fail-fast: false
@@ -93,3 +104,7 @@ jobs:
         if: runner.os == 'macOS'
         working-directory: projects/12-reloc
         run: sh test.sh
+      - name: 16 + 17 · Mach-O program talking to the Darwin service
+        if: runner.os == 'macOS'
+        working-directory: projects/16-xnulinux
+        run: make test-guest

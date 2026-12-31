@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <canvas></canvas>
+    <script type="module">
+      import { createStage } from './stage.js'
+      const canvas = document.querySelector('canvas')
+      let stage
+      window.prepare = (story, width) => {
+        canvas.width = width
+        canvas.height = (width * 16) / 9
+        stage?.dispose()
+        stage = createStage(canvas, story)
+      }
+      window.shot = (frame) => {
+        stage.draw(frame)
+        return canvas.toDataURL('image/png').split(',')[1]
+      }
+    </script>
+  </body>
+</html>

@@ -78,6 +78,9 @@ class Probe(unittest.TestCase):
     def test_report_and_cli_roundtrip(self):
         before = nvprobe.diagnose(json.loads(BEFORE.read_text()))
         self.assertFalse(before["devices"][FIRST]["findings"])
+        text = subprocess.check_output([sys.executable, "nvprobe.py", "--read", BEFORE], text=True)
+        self.assertIn("BAR1 256 MiB", text)
+        self.assertIn("BAR5 128 B", text)
         with tempfile.TemporaryDirectory() as temp:
             saved = Path(temp) / "new.json"
             result = json.loads(subprocess.check_output([

@@ -1,0 +1,34 @@
+[[modules]]
+name = "order"
+source = "price.py"
+function = "total"
+rust = "price.rs"
+cases = [[1200, 2, 30], [101, 3, 50], [90, 0, 10], [30, 2, -2], [9, 6, 200]]
+
+[[modules]]
+name = "loyalty"
+source = "credit.ts"
+function = "credit"
+rust = "credit.rs"
+cases = [[6, 3], [-10, 5], [15, 1]]
+
+[[modules]]
+name = "boxes"
+source = "batch.go"
+function = "batches"
+rust = "batch.rs"
+cases = [[13, 6], [9, 3], [7, 0], [-1, 9]]
+
+[[modules]]
+name = "remainder"
+source = "pack.c"
+function = "leftover"
+rust = "pack.rs"
+cases = [[13, 6], [-13, 6], [12, 3], [6, 0]]
+
+[[modules]]
+name = "freight"
+source = "freight.js"
+function = "shipping"
+rust = "freight.rs"
+cases = [[1, 1], [3, 2], [0, 1], [8, 1]]

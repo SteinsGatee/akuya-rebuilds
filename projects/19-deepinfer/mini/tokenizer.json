@@ -1,0 +1,91 @@
+{
+  "version": "1.0",
+  "truncation": null,
+  "padding": null,
+  "added_tokens": [
+    {
+      "id": 0,
+      "content": "<unk>",
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false,
+      "special": true
+    },
+    {
+      "id": 1,
+      "content": "<bos>",
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false,
+      "special": true
+    },
+    {
+      "id": 2,
+      "content": "<eos>",
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false,
+      "special": true
+    }
+  ],
+  "normalizer": null,
+  "pre_tokenizer": {
+    "type": "Split",
+    "pattern": {
+      "String": ""
+    },
+    "behavior": "Isolated",
+    "invert": false
+  },
+  "post_processor": null,
+  "decoder": {
+    "type": "Fuse"
+  },
+  "model": {
+    "type": "WordLevel",
+    "vocab": {
+      "<unk>": 0,
+      "<bos>": 1,
+      "<eos>": 2,
+      "。": 3,
+      "东": 4,
+      "临": 5,
+      "书": 6,
+      "件": 7,
+      "保": 8,
+      "冰": 9,
+      "冷": 10,
+      "北": 11,
+      "南": 12,
+      "取": 13,
+      "器": 14,
+      "图": 15,
+      "城": 16,
+      "意": 17,
+      "月": 18,
+      "水": 19,
+      "注": 20,
+      "海": 21,
+      "湾": 22,
+      "湿": 23,
+      "溪": 24,
+      "潮": 25,
+      "瓷": 26,
+      "的": 27,
+      "糕": 28,
+      "花": 29,
+      "藏": 30,
+      "西": 31,
+      "门": 32,
+      "防": 33,
+      "震": 34,
+      "鲜": 35,
+      "，": 36,
+      "：": 37
+    },
+    "unk_token": "<unk>"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "features": [
+    {"op":"add","z":[0,4],"profile":{"kind":"box","size":[45,32],"radius":4}},
+    {"op":"add","z":[4,22],"profile":{"kind":"box","size":[7,28]},"at":[[-14,0],[14,0]]},
+    {"op":"cut","z":[15,24],"profile":{"kind":"box","size":[40,7]}},
+    {"op":"cut","z":[-1,6],"profile":{"kind":"polygon","points":[[-5,-2],[0,-5],[5,-2],[5,2],[0,5],[-5,2]]},"rotate":30}
+  ]
+}

@@ -1,0 +1,82 @@
+[
+  {
+    "prompt": "临海的鲜花：",
+    "expected": "东门取件，注意保湿。",
+    "heldOut": true
+  },
+  {
+    "prompt": "临海的瓷器：",
+    "expected": "东门取件，注意防震。",
+    "heldOut": false
+  },
+  {
+    "prompt": "临海的冰糕：",
+    "expected": "东门取件，注意冷藏。",
+    "heldOut": false
+  },
+  {
+    "prompt": "临海的图书：",
+    "expected": "东门取件，注意防潮。",
+    "heldOut": false
+  },
+  {
+    "prompt": "月湾的鲜花：",
+    "expected": "南门取件，注意保湿。",
+    "heldOut": false
+  },
+  {
+    "prompt": "月湾的瓷器：",
+    "expected": "南门取件，注意防震。",
+    "heldOut": true
+  },
+  {
+    "prompt": "月湾的冰糕：",
+    "expected": "南门取件，注意冷藏。",
+    "heldOut": false
+  },
+  {
+    "prompt": "月湾的图书：",
+    "expected": "南门取件，注意防潮。",
+    "heldOut": false
+  },
+  {
+    "prompt": "水城的鲜花：",
+    "expected": "西门取件，注意保湿。",
+    "heldOut": false
+  },
+  {
+    "prompt": "水城的瓷器：",
+    "expected": "西门取件，注意防震。",
+    "heldOut": false
+  },
+  {
+    "prompt": "水城的冰糕：",
+    "expected": "西门取件，注意冷藏。",
+    "heldOut": true
+  },
+  {
+    "prompt": "水城的图书：",
+    "expected": "西门取件，注意防潮。",
+    "heldOut": false
+  },
+  {
+    "prompt": "花溪的鲜花：",
+    "expected": "北门取件，注意保湿。",
+    "heldOut": false
+  },
+  {
+    "prompt": "花溪的瓷器：",
+    "expected": "北门取件，注意防震。",
+    "heldOut": false
+  },
+  {
+    "prompt": "花溪的冰糕：",
+    "expected": "北门取件，注意冷藏。",
+    "heldOut": false
+  },
+  {
+    "prompt": "花溪的图书：",
+    "expected": "北门取件，注意防潮。",
+    "heldOut": true
+  }
+]

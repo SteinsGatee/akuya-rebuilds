@@ -14,6 +14,7 @@ scratch equ 0x20000
     mov si, packet
     int 0x13
     jc .halt
+    call choose_prefix
     cli
 
     ; Identity-map the first 2 MiB via one large page.
@@ -45,6 +46,86 @@ scratch equ 0x20000
     cli
     hlt
     jmp .halt
+; Read the initial prefix in real mode, while BIOS keyboard and timer services
+; are available. The deadline applies only until a valid character is typed.
+choose_prefix:
+    mov ax, 3
+    int 0x10
+    mov si, invitation
+    call print
+    mov si, prompt
+    call print
+    mov si, new_line
+    call print
+    xor si, si
+    xor ah, ah
+    int 0x1a
+    mov [started], dx
+.poll:
+    mov ah, 1
+    int 0x16
+    jnz .key
+    xor ah, ah
+    int 0x1a
+    sub dx, [started]
+    cmp dx, 91                     ; 18.2 BIOS ticks per second
+    jae .done
+    hlt
+    jmp .poll
+.key:
+    xor ah, ah
+    int 0x16
+    cmp al, 13
+    je .done
+    cmp al, 8
+    je .erase
+    cmp si, 31
+    jae .key
+    mov di, alphabet + 1            ; zero is the end token
+    mov cx, prompt - alphabet - 1
+    repne scasb
+    jne .invalid
+    mov [typed + si], al
+    inc si
+    call put
+    jmp .key
+.erase:
+    test si, si
+    jz .key
+    dec si
+    mov byte [typed + si], 0
+    mov al, 8
+    call put
+    mov al, ' '
+    call put
+    mov al, 8
+    call put
+    jmp .key
+.invalid:
+    test si, si
+    jz .poll
+    jmp .key
+.done:
+    mov si, new_line
+print:
+    lodsb
+    test al, al
+    jz .end
+    call put
+    jmp print
+.end:
+    ret
+put:
+    out 0xe9, al
+    mov ah, 0x0e
+    mov bx, 7
+    int 0x10
+    ret
+invitation: db 'Type within 5s, Enter to run. Default: ', 0
+new_line: db 13, 10, 0
+started: dw 0
+typed: times 32 db 0
+
 align 8
 gdt:
     dq 0, 0x00af9a000000ffff, 0x00cf92000000ffff
@@ -61,6 +142,7 @@ times 510 - ($ - $$) db 0
 dw 0xaa55
 
 bits 64
+default abs
 long_mode:
     mov ax, 0x10
     mov ss, ax
@@ -68,15 +150,22 @@ long_mode:
     mov es, ax
     mov esp, 0x7000
     mov edi, prompt
+    cmp byte [typed], 0
+    je .generate
+    mov edi, typed
+.generate:
     call decode
     mov ecx, eax
     mov esi, output
-    mov edi, 0xb8000
+    mov edi, 0xb8000 + 2*160
     mov ah, 0x0b
 .show:
     lodsb
     out 0xe9, al                   ; QEMU debug console
+    cmp al, 10
+    je .skip
     stosw                          ; VGA text mode
+.skip:
     loop .show
     mov al, 0x10
     out 0xf4, al                   ; optional isa-debug-exit device
