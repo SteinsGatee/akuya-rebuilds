@@ -58,5 +58,5 @@
   "transformers_version": "5.27.1",
   "use_cache": true,
   "v_head_dim": 12,
-  "vocab_size": 38
+  "vocab_size": 133
 }

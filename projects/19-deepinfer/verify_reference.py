@@ -32,10 +32,25 @@ def verify(reference, bf16=False):
         with torch.no_grad():
             target = reference(ids, use_cache=False).logits.numpy()
         states = [cpu.state(12), cpu.state(12)]
-        result = np.stack(
-            [cpu.advance(tokens.tolist(), states) for tokens in ids.T], axis=1
-        )
+        result = np.stack([cpu.advance(tokens.tolist(), states) for tokens in ids.T], axis=1)
         np.testing.assert_allclose(result, target, atol=2e-5, rtol=2e-5)
+
+        def blocked(backend, device):
+            states = [backend.state(12), backend.state(12)]
+            a = backend.block(ids[:, :4].tolist(), states, all_logits=True)
+            b = backend.block(ids[:, 4:].tolist(), states, all_logits=True)
+            values = np.concatenate([a, b], axis=1)
+            tol = 0.002 if device == "mps" else 2e-5
+            np.testing.assert_allclose(values, target, atol=tol, rtol=tol)
+            print(device, "block prefill max error", np.max(abs(values - target)))
+
+        blocked(cpu, "numpy")
+        if reference.config.model_type == "qwen2":
+            from qwen import Qwen
+
+            blocked(Qwen(out), "cpu")
+            if torch.backends.mps.is_available():
+                blocked(Qwen(out, "mps"), "mps")
         print(
             reference.config.model_type,
             "BF16" if bf16 else "F32",

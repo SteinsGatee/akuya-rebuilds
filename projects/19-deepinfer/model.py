@@ -68,25 +68,27 @@ class State:
     kv: np.ndarray
     position: int = 0
 
+    @property
+    def bytes_per_token(self):
+        return self.kv.nbytes // self.kv.shape[1]
+
+    def snapshot(self, length):
+        return self.kv[:, :length].copy()
+
+    def restore(self, saved):
+        self.position = saved.shape[1]
+        self.kv[:, : self.position] = saved
+
 
 class Model:
     def __init__(self, directory=MINI):
         directory = Path(directory)
         self.c = c = json.loads((directory / "config.json").read_text())
         self.tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
-        if (
-            c["model_type"] not in ("deepseek_v2", "qwen2")
-            or c.get("hidden_act", "silu") != "silu"
-        ):
+        if c["model_type"] not in ("deepseek_v2", "qwen2") or c.get("hidden_act", "silu") != "silu":
             raise ValueError("Expected a DeepSeek-V2 or Qwen2 SiLU checkpoint")
-        if (
-            c.get("use_sliding_window")
-            or c.get("attention_bias")
-            or c.get("quantization_config")
-        ):
-            raise ValueError(
-                "Sliding windows, MLA biases and quantized weights are unsupported"
-            )
+        if c.get("use_sliding_window") or c.get("attention_bias") or c.get("quantization_config"):
+            raise ValueError("Sliding windows, MLA biases and quantized weights are unsupported")
         if (
             c.get("topk_method", "greedy") not in ("greedy", "group_limited_greedy")
             or c.get("scoring_func", "softmax") != "softmax"
@@ -120,9 +122,7 @@ class Model:
             with safe_open(path, framework="np") as archive:
                 types = {archive.get_slice(k).get_dtype() for k in archive.keys()}
                 if not types.issubset({"F16", "F32", "BF16"}):
-                    raise ValueError(
-                        f"Expected F16, BF16 or F32 tensors in {path.name}"
-                    )
+                    raise ValueError(f"Expected F16, BF16 or F32 tensors in {path.name}")
                 if "BF16" not in types:
                     for k in archive.keys():
                         self.w[k] = archive.get_tensor(k).astype(np.float32, copy=False)
@@ -132,18 +132,12 @@ class Model:
                 for k in archive.keys():
                     self.w[k] = archive.get_tensor(k).float().numpy()
         self.embed = self.w["model.embed_tokens.weight"]
-        self.output = (
-            self.embed if c.get("tie_word_embeddings") else self.w["lm_head.weight"]
-        )
+        self.output = self.embed if c.get("tie_word_embeddings") else self.w["lm_head.weight"]
         self.blocks = []
         for i in range(self.layers):
             prefix = f"model.layers.{i}."
             self.blocks.append(
-                {
-                    key[len(prefix) :]: a
-                    for key, a in self.w.items()
-                    if key.startswith(prefix)
-                }
+                {key[len(prefix) :]: a for key, a in self.w.items() if key.startswith(prefix)}
             )
 
     def state(self, capacity):
@@ -236,9 +230,7 @@ class Model:
         for expert in np.unique(ids):
             rows, slots = np.nonzero(ids == expert)
             if "mlp.experts.gate_up_proj" in w:
-                gate, up = np.split(
-                    x[rows] @ w["mlp.experts.gate_up_proj"][expert].T, 2, axis=1
-                )
+                gate, up = np.split(x[rows] @ w["mlp.experts.gate_up_proj"][expert].T, 2, axis=1)
                 result = (silu(gate) * up) @ w["mlp.experts.down_proj"][expert].T
             else:
                 result = mlp(x[rows], f"mlp.experts.{expert}.")
@@ -270,3 +262,90 @@ class Model:
         for s in states:
             s.position += 1
         return self.norm(x, self.w["model.norm.weight"]) @ self.output.T
+
+    def block(self, tokens, states, *, all_logits=False):
+        """Batched prefill / verification. Token i cannot attend to later rows."""
+        b, n = len(states), len(tokens[0])
+        start = states[0].position
+        end = start + n
+        if not n or any(s.position != start or end > s.kv.shape[1] for s in states):
+            raise ValueError("Token block does not fit a common cache interval")
+        x = self.embed[np.asarray(tokens)].reshape(b * n, -1)
+        pos = np.arange(start, end)
+        phase = pos[None, :, None, None] * self.omega
+        cos = (np.cos(phase) * self.amplitude).astype(np.float32)
+        sin = (np.sin(phase) * self.amplitude).astype(np.float32)
+        mask = np.where(np.arange(end)[None, :] > pos[:, None], -np.inf, 0.0).astype(np.float32)
+        h = self.heads
+        for i, w in enumerate(self.blocks):
+            t = self.norm(x, w["input_layernorm.weight"])
+            if self.mla:
+                r, d = self.rank, self.nope
+                if "self_attn.q_proj.weight" in w:
+                    q = t @ w["self_attn.q_proj.weight"].T
+                else:
+                    low = self.norm(
+                        t @ w["self_attn.q_a_proj.weight"].T, w["self_attn.q_a_layernorm.weight"]
+                    )
+                    q = low @ w["self_attn.q_b_proj.weight"].T
+                q = q.reshape(b, n, h, -1)
+                up = w["self_attn.kv_b_proj.weight"].reshape(h, d + self.value, r)
+                q_latent = np.einsum("bnhd,hdr->bnhr", q[..., :d], up[:, :d])
+                q = np.concatenate((q_latent, rotary(q[..., d:], cos, sin, True)), axis=-1)
+                kv = (t @ w["self_attn.kv_a_proj_with_mqa.weight"].T).reshape(b, n, -1)
+                memory = np.concatenate(
+                    (
+                        self.norm(kv[..., :r], w["self_attn.kv_a_layernorm.weight"]),
+                        rotary(kv[:, :, None, r:], cos, sin, True)[:, :, 0],
+                    ),
+                    axis=-1,
+                )
+            else:
+                g, d = self.groups, self.rope
+
+                def proj(name, heads):
+                    prefix = "self_attn." + name + "_proj"
+                    return (t @ w[prefix + ".weight"].T + w.get(prefix + ".bias", 0)).reshape(
+                        b, n, heads, d
+                    )
+
+                q = rotary(proj("q", h), cos, sin, False).reshape(b, n, g, h // g, d)
+                memory = np.stack(
+                    (rotary(proj("k", g), cos, sin, False), proj("v", g)), axis=2
+                ).reshape(b, n, -1)
+            for j, state in enumerate(states):
+                state.kv[i, start:end] = memory[j]
+            mem = np.stack([s.kv[i, :end] for s in states])
+            if self.mla:
+                scores = np.einsum("bnhd,btd->bhnt", q, mem)
+                att = softmax(scores * self.scale + mask)
+                values = np.einsum("bhnt,btr->bnhr", att, mem[..., :r])
+                y = np.einsum("bnhr,hvr->bnhv", values, up[:, d:])
+            else:
+                mem = mem.reshape(b, end, 2, g, d)
+                scores = np.einsum("bnghd,btgd->bghnt", q, mem[:, :, 0])
+                att = softmax(scores * self.scale + mask)
+                y = np.einsum("bghnt,btgd->bnghd", att, mem[:, :, 1])
+            x += y.reshape(b * n, -1) @ w["self_attn.o_proj.weight"].T
+            x += self.feed_forward(w, self.norm(x, w["post_attention_layernorm.weight"]))
+        for state in states:
+            state.position = end
+        last = x.reshape(b, n, -1)
+        if not all_logits:
+            last = last[:, -1]
+        return self.norm(last, self.w["model.norm.weight"]) @ self.output.T
+
+
+def load_model(directory, device="numpy"):
+    if device == "numpy":
+        if not Path(directory).is_dir():
+            raise ValueError("For Qwen2 GGUF, select --device cpu, mps or cuda.")
+        kind = json.loads((Path(directory) / "config.json").read_text())["model_type"]
+        if kind in ("deepseek_v41", "deepseek_v41_text"):
+            from flash41 import Flash41
+
+            return Flash41(directory)
+        return Model(directory)
+    from qwen import Qwen
+
+    return Qwen(directory, device)

@@ -23,11 +23,11 @@ def train():
     torch.set_num_threads(1)
     examples = [
         (f"{city}的{goods}：", f"{gate}取件，注意{note}。")
-        for (city, gate), (goods, note) in itertools.product(
-            SITES.items(), GOODS.items()
-        )
+        for (city, gate), (goods, note) in itertools.product(SITES.items(), GOODS.items())
     ]
     alphabet = sorted(set("".join(x + y for x, y in examples)))
+    # The JSON grammar can force punctuation and field names when requested.
+    alphabet += list(map(chr, range(32, 127)))
     vocab = {ch: i for i, ch in enumerate(["<unk>", "<bos>", "<eos>"] + alphabet)}
     enc = Tokenizer(models.WordLevel(vocab, unk_token="<unk>"))
     enc.pre_tokenizer = pre_tokenizers.Split("", behavior="isolated")
@@ -36,6 +36,18 @@ def train():
     # Hold four combinations out. The network must combine town and cargo.
     train_set = [(p, a) for i, (p, a) in enumerate(examples) if i % 5]
     seq = torch.tensor([[1] + enc.encode(p + a).ids + [2] for p, a in train_set])
+    # The same twelve routes in machine-readable form; the four held-out
+    # combinations never occur in either task.
+    machine = [
+        (
+            p + "JSON",
+            json.dumps(
+                {"gate": a[:2], "care": a[-3:-1]}, ensure_ascii=False, separators=(",", ":")
+            ),
+        )
+        for p, a in train_set
+    ]
+    structured = torch.tensor([[1] + enc.encode(p + a).ids + [2] for p, a in machine])
     config = DeepseekV2Config(
         vocab_size=len(vocab),
         hidden_size=48,
@@ -62,12 +74,15 @@ def train():
     model = DeepseekV2ForCausalLM(config)
     model.train()
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.006, weight_decay=0.01)
-    start = len(train_set[0][0])
-    for step in range(180):
-        logits = model(seq[:, :-1], use_cache=False).logits[:, start:]
-        loss = torch.nn.functional.cross_entropy(
-            logits.flatten(0, 1), seq[:, start + 1 :].flatten()
+
+    def objective(batch, offset):
+        logits = model(batch[:, :-1], use_cache=False).logits[:, offset:]
+        return torch.nn.functional.cross_entropy(
+            logits.flatten(0, 1), batch[:, offset + 1 :].flatten()
         )
+
+    for step in range(260):
+        loss = objective(seq, len(train_set[0][0])) + objective(structured, len(machine[0][0]))
         optimizer.zero_grad()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)

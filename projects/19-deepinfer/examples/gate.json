@@ -1,0 +1,12 @@
+{
+  "schema_type": "json_schema",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "gate": {"enum": ["东门", "南门", "西门", "北门"]},
+      "care": {"enum": ["保湿", "防震", "冷藏", "防潮"]}
+    },
+    "required": ["gate", "care"],
+    "additionalProperties": false
+  }
+}
