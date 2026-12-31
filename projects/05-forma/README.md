@@ -65,7 +65,26 @@ assert grounded(plate)
 - 可做并集、交集、差集，选顶边、竖边等倒圆角或斜角。支持壳体、镜像、阵列、旋转、非均匀缩放、放在另一件上、材质和 GLB 枢轴。
 - 检查包括体积、面积、包围盒、亏格、拓扑、剖面环、连接性、间隙、相交、平移与旋转碰撞采样。`lint` 的薄件提示取包围盒最小尺寸，不能发现所有内部薄壁。
 - STEP 用实体曲面。GLB/glTF 保留分件和材质，按米转换为 Y 向上。支持 STL、OBJ、PLY、OFF、3MF、DAE、AMF、X3D、WRL、USDA、USDZ、DXF、VOX。SVG 可导入封闭轮廓，用 `--extrude` 指定高度。导出 SVG 为正投影尺寸图，`--section` 可切剖面。VOX 使用体素网格坐标，不能保持毫米尺寸。FBX 与 BLEND 另需可在 PATH 找到的 Blender，后台转换且禁用自动脚本。
-- 复杂格式仅覆盖本工具读写的静态网格及基础材质，未覆盖所有外部文件方言、骨骼、动画和纹理。`segs` 小于 32 的圆柱可建规则棱柱，普通解析曲面按几何精度剖分。原版的局部面雕刻、软布尔和全脚本语法的 WASM 支持仍有差距。
+- 复杂格式仅覆盖本工具读写的静态网格及基础材质，未覆盖所有外部文件方言、骨骼、动画和纹理。`segs` 小于 32 的圆柱可建规则棱柱，普通解析曲面按几何精度剖分。以下局部操作只在本机脚本内核中可用。
+
+## 在已有零件上改一个面
+
+[![带内凹托盘和渐细弯臂的台灯](examples/lamplight.png)](examples/lamplight.glb)
+
+[台灯脚本](examples/lamplight.sculta) 由 8 件零件组成。用 `target/debug/cutplane eval examples/lamplight.sculta --scene --out lamp.glb --render lamp.png` 重建。把 `twist=80` 改成 `twist=0`，对比灯臂沿导轨的方向。
+
+```python
+# 让台面升高半毫米，为原来的孔保留一毫米宽的边。
+pad = box(10,8,2) | cut(cyl(1,4)) | inset(top,1,depth=0.5)
+assert abs(volume(pad) - (160-2*pi+0.5*(48-4*pi))) < 0.00001
+```
+
+- `extrude(top,2)` 沿面法线增加 2，负数切入。`inset(top,1,-0.5)` 在面内留边后开浅槽，深度为零时只分割面。可选最外层平面 `top`、`bottom`、`front`、`back`、`left`、`right`、`sides`、`all`。紧凑语法对应 `ext`、`ins`。
+- `smooth_add`、`smooth_cut`、`smooth_intersect` 用 Open Cascade 给新交线做固定半径圆角。两实体需要相交，圆角需要放得下。它与上游的距离场混合算法有差异。
+- `nurbs` 支持次数和权重。`sweep` 让平面轮廓沿开放导轨移动，可指定末端缩放和总扭角。轮廓不能自交，弯道应留出截面空间。
+- `subsurf(1)` 使用 Loop 细分，`subsurf(1,true)` 保持原面。`deform("twist",axis=z,angle=90,subdivs=2)` 先细分后扭转。还可弯折、渐缩、沿曲线变形或指定八角点晶格。这些操作将三角面缝合回实体，精度取决于细分数量。
+
+[局部操作测试](test_modifiers.py) 包括带孔零件、六面正反向移位、圆顺接缝、圆弧控制点、空心截面和不能完成时的回退。
 
 ## 交给 Agent 或 Node
 

@@ -72,6 +72,7 @@ class FlashState:
         self.capacity = capacity
         self.image_positions = {}
         self.position = 0
+        self.replay_from = 0
         self.span = min(
             capacity,
             max(c["sliding_window"], max(c["compress_ratios"]), c.get("engram_max_ngram_size", 1))
@@ -154,6 +155,9 @@ class Flash41:
         self.expert_load = np.zeros((self.layers, c["n_routed_experts"]), np.int64)
         self.retrieved = 0
         self.parallel = None
+        self.context_shards = None
+        self.compact = False
+        self.boundary = c.get("n_prefill_layer", max(self.kv_sources, default=-1) + 1)
         self.draft_head = None
         for i in range(self.layers):
             ratio = c["compress_ratios"][i]
@@ -175,6 +179,22 @@ class Flash41:
         if self.draft_head:
             self.draft_head.allocate(state)
         return state
+
+    def prepare_prompt(self, state, prompt_length):
+        """Restrict late-layer local attention to a bounded final rectangle."""
+        if state.position or not 0 < prompt_length <= state.capacity:
+            raise ValueError("Configure replay before consuming any prompt tokens")
+        if self.boundary <= max(self.kv_sources, default=-1) or self.boundary >= self.layers:
+            raise ValueError("The compact boundary must follow the last shared KV source")
+        state.replay_from = max(0, prompt_length - state.span)
+        return state.replay_from
+
+    def prime_sources(self, tokens, state):
+        if state.position + len(tokens) > state.replay_from:
+            raise ValueError("Only compacted prompt positions may skip decoder layers")
+        for token in tokens:
+            self._one(token, state, source_only=True)
+        return (self.layers - self.boundary) * len(tokens)
 
     def enable_dspark(self):
         from dspark import DSpark
@@ -287,16 +307,23 @@ class Flash41:
         fresh = self.normalize(self.w[tag + "wkv.weight"] @ x, tag + "kv_norm")
         ring = s.buffers["windows"][i]
         ring[p % s.span] = turn(fresh, omega, p)
-        ks = ring[np.arange(max(0, p + 1 - self.window), p + 1) % s.span]
+        start = max(0, p + 1 - self.window)
+        if i >= self.boundary and p >= s.replay_from:
+            start = max(start, s.replay_from)
+        ks = ring[np.arange(start, p + 1) % s.span]
         if self.c["compress_ratios"][i]:
             ks = np.concatenate((ks, self._retrieve(i, tag, x, low, s, shared)))
         return self.attention_output(tag, queries, ks, omega, p)
 
     def attention_output(self, tag, queries, ks, omega, p):
-        scores = queries @ ks.T / sqrt(self.d)
         null = self.w[tag + "attn_sink"].reshape(-1, 1)
-        prob = softmax(np.concatenate([scores, null], axis=1))[:, :-1]
-        heads = turn(prob @ ks, omega, -p).reshape(self.groups, -1)
+        if self.context_shards:
+            attended = self.context_shards.attention(queries, ks, null)
+        else:
+            scores = queries @ ks.T / sqrt(self.d)
+            prob = softmax(np.concatenate([scores, null], axis=1))[:, :-1]
+            attended = prob @ ks
+        heads = turn(attended, omega, -p).reshape(self.groups, -1)
         matrices = self.w[tag + "wo_a.weight"].reshape(self.groups, self.c["o_lora_rank"], -1)
         features = np.einsum("gij,gj->gi", matrices, heads)
         return self.w[tag + "wo_b.weight"] @ features.ravel()
@@ -331,7 +358,7 @@ class Flash41:
             parts = [expert(self.w, *task) for task in tasks]
         return common + weights @ np.stack(parts)
 
-    def _one(self, tok, s):
+    def _one(self, tok, s, *, source_only=False):
         if s.position >= s.capacity:
             raise ValueError("KV cache is full")
         is_image = s.position in s.image_positions
@@ -344,10 +371,10 @@ class Flash41:
         mix[0] = 1
         shared = {}
         taps = []
-        for i in range(self.layers):
+        for i in range(self.boundary if source_only else self.layers):
             if not is_image and self.memory and i in self.memory.tables:
                 hidden = self._recall(hidden, i, s)
-            if self.draft_head and i in self.draft_head.targets:
+            if not source_only and self.draft_head and i in self.draft_head.targets:
                 taps.append(hidden.mean(axis=0))
             layer = f"layers.{i}."
             for phase in ("attn", "ffn"):
@@ -364,7 +391,8 @@ class Flash41:
         if taps:
             self.draft_head.remember(s, np.concatenate(taps))
         s.position += 1
-        return self.normalize(mix @ hidden, "norm")
+        if not source_only:
+            return self.normalize(mix @ hidden, "norm")
 
     def advance(self, ids, states):
         if not len(ids) or len(ids) != len(states):

@@ -54,13 +54,33 @@ llama-server -m /path/to/model.gguf -ngl 0 -np 1 -c 512 --no-webui --host 127.0.
 python verify_gguf.py /path/to/model.gguf --device mps
 ```
 
+### 对照原始 safetensors
+
+使用 [R1-Distill-Qwen-1.5B 指定版本](https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B/tree/ad9f0ae0864d7fbcd1cd905e3c6c5b069cc8b562) 的 `model.safetensors`、`tokenizer.json`、`config.json` 和 `generation_config.json`。后一个文件给定开头词元 151646，基础配置里同名字段是 151643。命令只读本地目录。
+
+```sh
+python -m pip install -r device-requirements.txt transformers==5.27.1 torch==2.16.0
+python verify_r1.py /path/to/DeepSeek-R1-Distill-Qwen-1.5B --device mps
+```
+
+在 M3 Pro 上先用 Transformers 的 Qwen2 缓存逐步推理，释放模型后再运行本项目的 [Qwen 后端](qwen.py)。原始权重为 BF16，两边均以 FP16、缩放点积注意力执行。用相同的四个前缀，每条取 16 个预测位置。
+
+| 核对项 | 本机结果 |
+| --- | --- |
+| 整块 / 增量分别与 Transformers 比首选 | 64/64 和 64/64 |
+| 整块与增量直接比较首选 | 64/64 |
+| 整块与参考分数的平均 / 最大绝对误差 | 0.00408 / 0.046875 |
+| 自由生成、固定选项、正则、EBNF、JSON Schema 同批运行 | 分别给出 Paris、北京、Tokyo、Paris 和 `{"capital":"Paris"}`。倒序复跑复用了 27 个输入词元，五个结果与首次相同 |
+
+这一组数字只适用于上面的检查点和前缀，不能用来估算语言能力或生产吞吐量。量化 GGUF 使用不同的权重和参照实现，两组结果分开记录。
+
 ## 当成本地服务
 
 ```sh
 python serve.py --batch 8 --cache-mb 32 --chunk 64
 ```
 
-服务端用单个工作线程维护模型和缓存，接入线程解析文法、分词和入队。支持 `/v1/completions`、`/v1/chat/completions`、`/v1/models` 与 `/health`。聊天端点支持 R1 文本角色标记，小模型只读最后一条用户文本。健康状态显示已缓存的词元、占用字节、前向次数和草稿接受情况。
+服务端用单个工作线程维护模型和缓存，接入线程解析文法、分词和入队。支持 `/v1/completions`、`/v1/chat/completions`、`/v1/models` 与 `/health`。聊天端点支持 R1 文本角色标记，小模型只读最后一条用户文本。有视觉编码器的 V4.1 可以接收交错的 `text` 和 `image_url` 内容段，图片只接受 `data:image/...;base64,...` 内嵌数据，不读取服务端文件路径或远端 URL。带图请求不复用文本前缀缓存。健康状态显示已缓存的词元、占用字节、前向次数和草稿接受情况。
 
 ```sh
 curl -N http://127.0.0.1:8031/v1/completions \
@@ -79,21 +99,49 @@ curl http://127.0.0.1:8031/v1/chat/completions \
 | --- | --- |
 | 模型与注意力 | [NumPy](model.py) 支持 DeepSeek-V2 的潜在注意力和 Qwen2 分组查询注意力。主模型每层每个词元只保存 20 个数，显式展开需要 112 个数。用 Transformers 小配置核对逐词与分段计算。 |
 | V4.1 文本结构 | [Flash41](flash41.py) 实现滑窗、多层共享压缩键值、二级稀疏检索、带空槽的注意力、旋转位置、mHC、Engram 和专家路由。[权重读取](flash_weights.py) 支持本地索引分片、按需取专家和 FP4/FP8 分块解码。以缩小维度的测试权重验证环形缓存、跨块计算、候选筛选、词元回退。 |
-| 草稿和置信度 | [辅助预测器](predictor.py) 在本地示例上训练，一次给出最多五个后续词元，校正相邻词的转移分数，按置信度缩短草稿。也支持 `--draft-corpus examples/drafts.txt`。主模型一次验证一段，首次不符就回退到确认位置。提供错误草稿与采样一致性测试。 |
-| 批处理与并行 | [调度器](engine.py) 合并相同位置的输入块和草稿，滚动接收不同长度的请求。[并行实验](parallel.py) 按输入成本分配多进程副本，按负载把选中的专家交给多个 CPU 进程，按原顺序合并。 |
+| 图文输入 | [视觉编码器](vision41.py) 将图像切块，用二维旋转注意力和对齐层生成语言向量，保留起止与行标记。图片使用独立路由偏置，文本记忆查询不跨越图片。 |
+| DSpark | [草稿头](dspark.py) 从指定主模型层读取隐藏向量，独立保存各阶段的窗口。噪声位置同时计算，每一位叠加前一候选词的低秩转移分数，用置信度控制提交长度。主模型逐位确认，遇到冲突回退。 |
+| 轻量草稿 | [辅助预测器](predictor.py) 在本地示例上训练，一次给出最多五个后续词元，校正相邻词的转移分数，按置信度缩短草稿。也支持 `--draft-corpus examples/drafts.txt`。主模型一次验证一段，首次不符就回退到确认位置。提供错误草稿与采样一致性测试。 |
+| 批处理与并行 | [调度器](engine.py) 合并相同位置的输入块和草稿，滚动接收不同长度的请求。[并行实验](parallel.py) 按输入成本分配多进程副本，按负载把选中的专家交给多个 CPU 进程，按原顺序合并。单个长上下文可分区并行计算注意力，在合并时只计入一次空槽。 |
 | 结构化、可复现输出 | 支持正则、JSON Schema、EBNF、固定选项和独立随机数状态。检查混批、单条和带错误草稿的采样结果。 |
 
 ```sh
 python parallel.py examples/requests.jsonl --replicas 2
 python fixture41.py scratch-41
 python engine.py --model scratch-41 --expert-workers 2 --max-tokens 6 '临海的鲜花：'
+python engine.py --model scratch-41 --dspark --max-tokens 12 '花溪的图书：'
+python engine.py --model scratch-41 --image /path/to/photo.png --max-tokens 6 '图中是<image>什么？'
 ```
 
-最后两行创建一个**随机测试模型**，只用于验证结构和数值流程，不会给出有语义的回答。滑窗只保留窗口长度与最多 17 个预留位置，压缩历史按来源层共享。基准测试中，16 个例子整批运行从第一版逐词输入的 17 次前向变为 11 次，加入随包学习型草稿后为 4 次。前向次数减少不一定让每台机器都更快，运行 `benchmark.py` 可查看同机五次测量的中位数。
+`fixture41.py` 创建一个**缩小维度的随机测试模型**，只用于验证结构和数值流程，不会给出有语义的回答。滑窗只保留窗口长度与最多 17 个预留位置，压缩历史按来源层共享。基准测试中，16 个例子整批运行从第一版逐词输入的 17 次前向变为 11 次，加入随包学习型草稿后为 4 次。前向次数减少不一定让每台机器都更快，运行 `benchmark.py` 可查看同机五次测量的中位数。
 
-### 验证范围
+### 长输入与分区计算
 
-依据 [V4.1-Flash 配置](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/config.json) 和[参考推理说明](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/inference/README.md) 实现的可读文本路径，未跑过约 510 GB 的整套 V4.1 权重。当前没有视觉编码器和原版 DSpark 权重兼容，辅助预测器为独立实现。稀疏路径使用浮点中间值。没有验证 SM100、Ascend 950、CUDA 专用算子或多机互连，CPU 专家分发和缓存实验的数值不能外推为上游吞吐量。
+```sh
+python engine.py --model scratch-41 --dspark --context-workers 3 --compact --expert-workers 2 --max-tokens 8 '花溪的图书：花溪的图书：花溪的图书：花溪的图书：花溪的图书：花溪的图书：'
+```
+
+- `--context-workers` 把每层注意力的键分给多个 CPU 线程，各自计算局部最大值、概率总和与加权结果，再按输入顺序合并。分区大小最多相差一行。测试覆盖不能整除的长度、空槽得分远大于输入，以及分区和整块的数值对照。
+- `--compact` 为长输入启用有界回放。共享键值的来源层处理全部词元。后续消费层在输入阶段只重算末尾的窗口与回退余量。配置未指定分界时，这个实验把分界放在最后一个共享键值来源层之后。短输入保持完整路径，截断的结果不进入跨请求前缀缓存。
+- 上例的随机小模型收到 37 个词元，后两层只接收末尾 22 个，因而节省 30 个单层词元计算。测试先完整计算、对较早的位置施加相同的可见性限制，再与省略这些计算的输出逐项对照，包括草稿与回滚。此模式会改变后层的可见历史，默认关闭。详情见[测试](test_flash.py)与[上游对照思路](https://github.com/deepseek-ai/DeepInfer/tree/cdd32f0ce5827ccdb817745d961d27c5353ec61e/examples/yoco)。
+
+### V4.1 实际核对的范围
+
+按 [V4.1-Flash 的公开配置和文件布局](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/tree/314113f8a7dadb388215396ba5fbee2c610a04d6) 及[推理说明](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/README.md) 实现。可用下面的命令核对，需安装设备依赖与支持 FP8 E8M0 的 PyTorch，本机使用 2.16.0。
+
+```sh
+# 任选一条。第一条只读本地文件，第二条用 curl 读取官方仓库的元数据和指定行。
+python verify_checkpoint.py --directory /path/to/DeepSeek-V4.1-Flash
+python verify_checkpoint.py --public
+# 用独立 PyTorch 实现复核视觉计算，无需大权重
+python test_vision41.py --torch
+```
+
+1. 由配置推导 40 个文本层、32 个视觉层、3 个草稿阶段和其余参数的形状与数据类型。逐一读取 48 个分片头，96,085 个条目与索引及推导尺寸匹配。分词器的 129,280 个编号规范化后得到 99,092 个记忆编号。
+2. 从 7 个真实矩阵读取 92 行，独立按位解码 BF16、FP8、FP4 与缩放因子，295,936 个数与推理加载器逐一相等。普通 FP8 缩放按 32 × 32 分块，记忆表按 1 × 32 分块。
+3. 缩小模型用两层视觉网络接入六层文本和三层草稿头，检查换图、图文专家分流、错误草稿回退、缓存复用和 HTTP 输入。四张合成测试图的视觉向量与 PyTorch 对照，最大绝对误差约 0.00000173。
+
+全量 V4.1 权重声明大小为 510,286,023,000 字节。本次没有加载全部权重生成回答。计算时保留浮点中间值，未复现专用硬件的全程量化、跨机调度或生产吞吐。SM100、Ascend 950 与多机互连的检查见[硬件清单](../../docs/2026-12-31-原版功能对照/硬件验收.md)。
 
 ### 重训和独立核对
 

@@ -130,7 +130,7 @@ jobs:
       matrix:
         os: [windows-2025, macos-26]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false}
@@ -163,6 +163,10 @@ jobs:
           xcodebuild -quiet -project App/RouteCast.xcodeproj -scheme RouteCastDemo \
             -configuration Debug -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/RouteCastDerived" CODE_SIGNING_ALLOWED=NO build
+      - name: 12 · Exercise playback, pause, resume and NMEA on an iPhone simulator
+        if: runner.os == 'macOS'
+        working-directory: projects/12-reloc
+        run: python3 test_simulator.py
       - name: 16 + 17 · Mach-O program talking to the Darwin service
         if: runner.os == 'macOS'
         working-directory: projects/16-xnulinux

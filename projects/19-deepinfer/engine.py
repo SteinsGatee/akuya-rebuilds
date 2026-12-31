@@ -92,6 +92,8 @@ class Sequence:
                     raise ValueError("an option is not representable within the token budget")
                 self.choices.append(tokens)
         self.cache = None  # Allocate on admission, never for queued requests.
+        self.skip = 0
+        self.cacheable = not self.images
 
     def sample(self, model, logits):
         if self.choices is not None:
@@ -186,7 +188,12 @@ class Engine:
             seq.cache = self.model.state(seq.prompt_length + seq.request.max_tokens)
             if seq.images:
                 seq.cache.image_positions = seq.images
-            else:
+            if getattr(self.model, "compact", False):
+                seq.skip = self.model.prepare_prompt(seq.cache, seq.prompt_length)
+                # A truncated suffix depends on the end of the prompt as well
+                # as its prefix. Never share it with different pivot positions.
+                seq.cacheable = seq.cacheable and not seq.skip
+            if seq.cacheable:
                 self.stats.cached_tokens += self.prefixes.load(seq)
             self.stats.prompt_tokens += seq.prompt_length
             self.active.append(seq)
@@ -225,6 +232,13 @@ class Engine:
         proposals = {}
         finished = set()
         for seq in self.active:
+            if seq.skip:
+                n = min(seq.skip, self.chunk)
+                batch = [seq.todo.popleft() for _ in range(n)]
+                self.stats.skipped_layer_tokens += self.model.prime_sources(batch, seq.cache)
+                self.stats.calls += 1
+                seq.skip -= n
+                continue
             if self.draft and seq.generated:
                 left = seq.request.max_tokens - len(seq.generated)
                 candidates = self.draft.propose(seq, min(left - 1, self.draft_length))
@@ -258,7 +272,7 @@ class Engine:
                 tokens = [[s.todo.popleft() for _ in range(length)] for s in group]
                 logits = self.model.block(tokens, states)
             for seq, row in zip(group, logits):
-                if not seq.todo and not seq.generated and not seq.images:
+                if not seq.todo and not seq.generated and seq.cacheable:
                     self.prefixes.put(seq)
                 if self._finish(seq, row):
                     finished.add(seq)
@@ -289,6 +303,33 @@ def events(request):
 def collect(request):
     parts = list(events(request))
     return {**parts[-1], "text": "".join(p["text"] for p in parts)}
+
+
+def configure_model(args, model):
+    import atexit
+
+    if args.compact or args.context_workers or args.expert_workers:
+        if not hasattr(model, "prime_sources"):
+            raise ValueError(
+                "Expert dispatch, context partitioning and compact prefill require V4.1"
+            )
+        from parallel import ContextShards, Experts
+
+        model.compact = args.compact
+        if args.context_workers:
+            model.context_shards = ContextShards(args.context_workers)
+            atexit.register(model.context_shards.close)
+        if args.expert_workers:
+            model.parallel = Experts(args.model, args.expert_workers)
+            atexit.register(model.parallel.close)
+
+
+def flash_flags(parser):
+    parser.add_argument("--expert-workers", type=int, default=0, help="V4.1 expert processes")
+    parser.add_argument(
+        "--context-workers", type=int, default=0, help="V4.1 CPU attention partitions"
+    )
+    parser.add_argument("--compact", action="store_true", help="V4.1 bounded consumer-layer replay")
 
 
 def draft_from(args, model):
@@ -322,21 +363,13 @@ if __name__ == "__main__":
     p.add_argument("--chunk", type=int, default=64)
     p.add_argument("--top-k", type=int, default=0)
     p.add_argument("--top-p", type=float, default=1.0)
-    p.add_argument("--expert-workers", type=int, default=0)
+    flash_flags(p)
     p.add_argument("--draft-weights")
     p.add_argument("--dspark", action="store_true")
     p.add_argument("--image", action="append", help="local file for an <image> placeholder")
     args = p.parse_args()
     model = load_model(args.model, args.device)
-    if args.expert_workers:
-        if not hasattr(model, "parallel"):
-            raise ValueError("Expert workers require V4.1")
-        import atexit
-
-        from parallel import Experts
-
-        model.parallel = Experts(args.model, args.expert_workers)
-        atexit.register(model.parallel.close)
+    configure_model(args, model)
     draft = draft_from(args, model)
     engine = Engine(model, args.batch, chunk=args.chunk, draft=draft)
     start = time.perf_counter()

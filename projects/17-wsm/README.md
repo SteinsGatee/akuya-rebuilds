@@ -53,6 +53,10 @@ SSH 测试只接受启动示例的固定命令，主机密钥、客户密钥和�
 
 [DeskNote.m](examples/DeskNote.m) 是一个使用 AppKit 和 Objective-C 运行时的 Mac 程序。它创建一个窗口和 9 个控件，支持输入中文、去掉两端空格、把英文字母转成大写、保存、清空和读回。文件名固定为 `desknote.txt`。
 
+<img src="examples/desk-note.png" width="552" alt="DeskNote 原生 AppKit 界面，包含中文输入框、首尾空格选项、保存、读回、转大写和清空按钮">
+
+图中是 Mac 上由 AppKit 绘制的原生界面。Windows 通过 Tk 显示同一组控件，外观随系统主题变化。
+
 在 Apple 芯片 Mac 上用 Clang 编译一次。把生成的单个 `build/DeskNote` 文件复制到 Windows 上这个项目的 `build` 目录即可，无需复制任何系统框架。后两条命令在 Windows 上都可以用 `python` 代替 `python3`。图形窗口需要含 Tk 的 Python。
 
 ```sh
@@ -69,9 +73,11 @@ python3 wsm.py build/DeskNote
 
 ### 这一个窗口是怎么跑起来的
 
-[appkit.py](appkit.py) 读取类引用与 Objective-C 选择器，接收窗口尺寸、控件位置、文本和 target/action 注册信息。[cocoa_window.py](cocoa_window.py) 根据这些信息创建宿主控件。Mac 代码进入 `NSApplication.run` 时暂停，收到事件后在同一个 CPU 和内存里执行客户程序注册的方法地址。关窗后从原调用点返回。转换、保存、清空和读取的逻辑都在 Mach-O 内。
+[appkit.py](appkit.py) 读取类引用与 Objective-C 选择器，接收窗口尺寸、控件位置、文本和 [target/action](https://developer.apple.com/documentation/appkit/nscontrol/action) 注册信息。[cocoa_window.py](cocoa_window.py) 根据这些信息创建宿主控件。Mac 代码进入 `NSApplication.run` 时暂停，收到事件后在同一个 CPU 和内存里调用客户程序用 [class_addMethod](https://developer.apple.com/documentation/objectivec/class_addmethod%28_%3A_%3A_%3A_%3A%29) 注册的方法。关窗后从原调用点返回。转换、保存、清空和读取的逻辑都在 Mach-O 内。
 
 `sh test.sh` 在 Mac 编译样例，在独立临时目录让原生 AppKit 和仿真运行时执行相同的七步操作，逐字节核对显示文字和最终文件。联动测试可通过 `(cd ../16-xnulinux && sh test_gui.sh)` 执行，使用同一份 Mac 可执行文件检查 Win32 或 POSIX 的 C 调用服务和 Tk 交互。
+
+跨平台实测中，[macOS 26 任务](https://github.com/SteinsGatee/akuya-rebuilds/actions/runs/52975659218/job/164022147985) 先运行原生对照，再将 DeskNote 交给 [Windows 2025 任务](https://github.com/SteinsGatee/akuya-rebuilds/actions/runs/52975659218/job/164025341751)。Windows 核对下载内容后，使用同一份 ARM64 文件跑通控件交互和七步状态核对。两个任务均通过。
 
 ## 本地 Mach-O 运行时
 

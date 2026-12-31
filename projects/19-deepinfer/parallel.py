@@ -2,12 +2,67 @@
 
 import json
 import os
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from multiprocessing import get_context
 from pathlib import Path
 
+import numpy as np
+
 from flash41 import expert
 from flash_weights import Shards
+
+
+class ContextShards:
+    """Split keys between CPU threads and merge exact softmax partials.
+
+    A shard returns its own logit maximum, mass and unnormalised value sum.
+    The learned attention sink is counted once, in the coordinator.
+    """
+
+    def __init__(self, workers):
+        if workers < 1:
+            raise ValueError("At least one context worker is required")
+        self.workers = workers
+        self.pools = [
+            ThreadPoolExecutor(1, thread_name_prefix=f"context-{i}") for i in range(workers)
+        ]
+        self.counts = np.zeros(workers, dtype=np.int64)
+        self.offset = 0
+
+    @staticmethod
+    def _partial(query, keys):
+        scores = query @ keys.T / np.sqrt(float(query.shape[1]))
+        maximum = scores.max(axis=1, keepdims=True)
+        weights = np.exp(scores - maximum)
+        return maximum, weights.sum(axis=1, keepdims=True), weights @ keys
+
+    def attention(self, query, keys, sink):
+        if not len(keys):
+            return np.zeros_like(query)
+        slices = np.array_split(keys, min(self.workers, len(keys)))
+        futures = []
+        for i, chunk in enumerate(slices):
+            lane = (self.offset + i) % self.workers
+            self.counts[lane] += len(chunk)
+            futures.append(self.pools[lane].submit(self._partial, query, chunk))
+        # Rotate the larger partitions, always reduce in original key order.
+        self.offset = (self.offset + len(keys)) % self.workers
+        maximum = sink.astype(np.float64).reshape(-1, 1)
+        mass = np.ones_like(maximum)
+        total = np.zeros_like(query, dtype=np.float64)
+        for future in futures:
+            peak, weight, value = future.result()
+            top = np.maximum(maximum, peak)
+            left = np.exp(maximum - top)
+            right = np.exp(peak - top)
+            total = total * left + value * right
+            mass = mass * left + weight * right
+            maximum = top
+        return (total / mass).astype(query.dtype)
+
+    def close(self):
+        for pool in self.pools:
+            pool.shutdown()
 
 
 def _init(root):

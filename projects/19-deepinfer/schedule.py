@@ -13,6 +13,7 @@ class Stats:
     draft_tokens: int = 0
     verified_tokens: int = 0
     rollbacks: int = 0
+    skipped_layer_tokens: int = 0
 
     def report(self):
         return asdict(self)

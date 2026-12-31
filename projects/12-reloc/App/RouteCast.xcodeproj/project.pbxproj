@@ -16,7 +16,18 @@
         AC3000000000000000000001 /* DeskViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3000000000000000000002; };
         AC4000000000000000000001 /* LibraryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC4000000000000000000002; };
         AC5000000000000000000001 /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5000000000000000000002; };
+        AC6000000000000000000001 = {isa = PBXBuildFile; fileRef = AC6000000000000000000002; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+        AC600000000000000000000D = {
+            isa = PBXContainerItemProxy;
+            containerPortal = AC0000000000000000000041;
+            proxyType = 1;
+            remoteGlobalIDString = AC0000000000000000000040;
+            remoteInfo = RouteCastDemo;
+        };
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
         AC0000000000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteCastDemo.swift; sourceTree = "<group>"; };
@@ -29,6 +40,8 @@
         AC3000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskViews.swift; sourceTree = "<group>"; };
         AC4000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViews.swift; sourceTree = "<group>"; };
         AC5000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
+        AC6000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RouteCastUITests.swift; path = ../Tests/RouteCastUITests.swift; sourceTree = "<group>"; };
+        AC6000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RouteCastUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -44,13 +57,14 @@
                 AC4000000000000000000002 /* LibraryViews.swift */,
                 AC5000000000000000000002 /* Shortcuts.swift */,
                 AC0000000000000000000014 /* walk.gpx */,
+                AC6000000000000000000002 /* RouteCastUITests.swift */,
                 AC0000000000000000000021 /* Products */,
             );
             sourceTree = "<group>";
         };
         AC0000000000000000000021 = {
             isa = PBXGroup;
-            children = (AC0000000000000000000015 /* RouteCastDemo.app */,);
+            children = (AC0000000000000000000015 /* RouteCastDemo.app */, AC6000000000000000000003,);
             name = Products;
             sourceTree = "<group>";
         };
@@ -75,6 +89,9 @@
             files = (AC0000000000000000000004 /* walk.gpx in Resources */,);
             runOnlyForDeploymentPostprocessing = 0;
         };
+        AC6000000000000000000004 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AC6000000000000000000001,); runOnlyForDeploymentPostprocessing = 0; };
+        AC6000000000000000000005 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        AC6000000000000000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXBuildPhase section */
 
 /* Begin PBXNativeTarget section */
@@ -90,12 +107,27 @@
             productReference = AC0000000000000000000015 /* RouteCastDemo.app */;
             productType = "com.apple.product-type.application";
         };
+        AC6000000000000000000007 /* RouteCastUITests */ = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = AC6000000000000000000008;
+            buildPhases = (AC6000000000000000000004, AC6000000000000000000005, AC6000000000000000000006,);
+            buildRules = ();
+            dependencies = (AC600000000000000000000C,);
+            name = RouteCastUITests;
+            productName = RouteCastUITests;
+            productReference = AC6000000000000000000003;
+            productType = "com.apple.product-type.bundle.ui-testing";
+        };
 /* End PBXNativeTarget section */
+
+/* Begin PBXTargetDependency section */
+        AC600000000000000000000C = {isa = PBXTargetDependency; target = AC0000000000000000000040; targetProxy = AC600000000000000000000D; };
+/* End PBXTargetDependency section */
 
 /* Begin PBXProject section */
         AC0000000000000000000041 /* Project object */ = {
             isa = PBXProject;
-            attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600; };
+            attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600; TargetAttributes = {AC6000000000000000000007 = {TestTargetID = AC0000000000000000000040; }; }; };
             buildConfigurationList = AC0000000000000000000060;
             compatibilityVersion = "Xcode 14.0";
             developmentRegion = "zh-Hans";
@@ -106,7 +138,7 @@
             productRefGroup = AC0000000000000000000021;
             projectDirPath = "";
             projectRoot = "";
-            targets = (AC0000000000000000000040 /* RouteCastDemo */,);
+            targets = (AC0000000000000000000040 /* RouteCastDemo */, AC6000000000000000000007 /* RouteCastUITests */,);
         };
 /* End PBXProject section */
 
@@ -186,6 +218,38 @@
             };
             name = Release;
         };
+        AC6000000000000000000009 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                CODE_SIGN_STYLE = Automatic;
+                GENERATE_INFOPLIST_FILE = YES;
+                IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+                PRODUCT_BUNDLE_IDENTIFIER = io.akuya.routecast.UITests;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SDKROOT = iphoneos;
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+                TEST_TARGET_NAME = RouteCastDemo;
+            };
+            name = Debug;
+        };
+        AC600000000000000000000A = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                CODE_SIGN_STYLE = Automatic;
+                GENERATE_INFOPLIST_FILE = YES;
+                IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+                PRODUCT_BUNDLE_IDENTIFIER = io.akuya.routecast.UITests;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SDKROOT = iphoneos;
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+                TEST_TARGET_NAME = RouteCastDemo;
+            };
+            name = Release;
+        };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -198,6 +262,12 @@
         AC0000000000000000000061 = {
             isa = XCConfigurationList;
             buildConfigurations = (AC0000000000000000000052, AC0000000000000000000053,);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        AC6000000000000000000008 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (AC6000000000000000000009, AC600000000000000000000A,);
             defaultConfigurationIsVisible = 0;
             defaultConfigurationName = Release;
         };

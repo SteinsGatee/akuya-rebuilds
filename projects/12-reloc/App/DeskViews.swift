@@ -132,7 +132,7 @@ struct PlannerView: View {
                 if desk.pins.isEmpty && desk.mode == .route {
                     Button { sample() } label: {
                         Label("载入江边示例路线",systemImage:"figure.walk")
-                    }.buttonStyle(.bordered)
+                    }.buttonStyle(.bordered).accessibilityIdentifier("route.sample")
                 }
                 map
                 metrics
@@ -296,10 +296,12 @@ struct PlannerView: View {
                     .frame(maxWidth:.infinity,minHeight:32)
             }
             .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("route.transport")
             .disabled(desk.effective.count < (desk.mode == .route ? 2 : 1) || search.working)
             Button("停止") { desk.stop() }.disabled(desk.run == nil).buttonStyle(.bordered)
+                .accessibilityIdentifier("route.stop")
             Button { desk.page = .packets } label: { Image(systemName:"waveform.path.ecg") }
-                .buttonStyle(.bordered).accessibilityLabel("打开实测面板")
+                .buttonStyle(.bordered).accessibilityLabel("打开实测面板").accessibilityIdentifier("route.packets")
         }
     }
 

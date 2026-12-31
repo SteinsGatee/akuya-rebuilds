@@ -7,7 +7,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event, Thread
 from uuid import uuid4
 
-from engine import Engine, Request, collect, draft_from, events
+from engine import (
+    Engine,
+    Request,
+    collect,
+    configure_model,
+    draft_from,
+    events,
+    flash_flags,
+)
 from model import MINI, load_model
 
 
@@ -236,8 +244,10 @@ if __name__ == "__main__":
     p.add_argument("--draft-corpus", type=argparse.FileType("r", encoding="utf-8"))
     p.add_argument("--draft-weights")
     p.add_argument("--dspark", action="store_true")
+    flash_flags(p)
     args = p.parse_args()
     model = load_model(args.model, args.device)
+    configure_model(args, model)
     draft = draft_from(args, model)
     server = create_server(
         model, args.port, args.batch, cache_mb=args.cache_mb, chunk=args.chunk, draft=draft

@@ -10,7 +10,7 @@ import torch
 from tokenizers import Tokenizer
 from transformers import Qwen2ForCausalLM
 
-from engine import Request, Sequence
+from engine import Engine, Request, Sequence
 from qwen import Qwen
 from verify_gguf import PROMPTS
 
@@ -24,7 +24,7 @@ def reference(folder, device):
         Qwen2ForCausalLM.from_pretrained(
             folder,
             dtype=dtype,
-            attn_implementation="eager",
+            attn_implementation="sdpa",
             use_safetensors=True,
             local_files_only=True,
             trust_remote_code=False,
@@ -50,6 +50,46 @@ def reference(folder, device):
             tokens = torch.tensor([[int(last.argmax())]], device=device)
         records.append((prompt, ids, np.stack(positions)))
     return records
+
+
+def structured(model):
+    """Replay the same mixed requests in reverse order against the warmed cache."""
+    schema = {
+        "type": "object",
+        "properties": {"capital": {"type": "string", "enum": ["Paris", "London", "Tokyo"]}},
+        "additionalProperties": False,
+        "required": ["capital"],
+    }
+    cases = [
+        dict(prompt="The capital of France is", max_tokens=1),
+        dict(prompt="中国的首都是", max_tokens=4, options=["北京", "上海", "南京"]),
+        dict(
+            prompt="The capital of Japan is",
+            max_tokens=12,
+            so_args=dict(schema_type="regex", schema=" (Tokyo|Paris|London)"),
+        ),
+        dict(
+            prompt="The capital of France is",
+            max_tokens=12,
+            so_args=dict(schema_type="ebnf", schema='root ::= " Paris" | " Tokyo" | " Berlin"'),
+        ),
+        dict(
+            prompt="Complete this JSON with the capital of France:",
+            max_tokens=32,
+            so_args=dict(schema_type="json_schema", schema=schema),
+        ),
+    ]
+    engine = Engine(model, chunk=16)
+    initial = engine.run(Request(**opts) for opts in cases)
+    replay = engine.run(Request(**opts) for opts in reversed(cases))
+    if initial != replay[::-1] or not engine.stats.cached_tokens:
+        raise AssertionError("Cold and warm batch results differ or the cache was unused")
+    values = [r["text"].strip() for r in initial]
+    if values[:4] != ["Paris", "北京", "Tokyo", "Paris"] or json.loads(values[4]) != {
+        "capital": "Paris"
+    }:
+        raise AssertionError(values)
+    return {"mixed_requests": len(initial), "reused_tokens": engine.stats.cached_tokens}
 
 
 def compare(folder, device):
@@ -95,6 +135,7 @@ def compare(folder, device):
         mean_absolute_error=float(differences.mean()),
         max_absolute_error=float(differences.max()),
     )
+    result.update(structured(student))
     print(json.dumps(result, indent=2), flush=True)
     if min(step_hits, block_hits, same) < 0.95 * total or top5 != total:
         raise AssertionError("Expected at least 95% top-1 and all reference tokens in the top five")

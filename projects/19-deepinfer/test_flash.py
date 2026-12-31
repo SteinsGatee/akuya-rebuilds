@@ -259,3 +259,69 @@ class FlashTests(unittest.TestCase):
             srv.worker.close()
             srv.server_close()
             thread.join()
+
+    def test_balanced_attention_partitions(self):
+        from model import softmax
+        from parallel import ContextShards
+
+        pool = ContextShards(3)
+        self.addCleanup(pool.close)
+        rng = np.random.default_rng(48)
+        q = rng.normal(size=(4, 8)).astype(np.float32)
+        for size in (1, 2, 5, 7, 17, 29, 128):
+            keys = rng.normal(size=(size, 8)).astype(np.float32)
+            sink = np.array([[-800], [800], [1.2], [0]], np.float32)
+            direct = softmax(np.column_stack([q @ keys.T / np.sqrt(8), sink]))[:, :-1] @ keys
+            np.testing.assert_allclose(pool.attention(q, keys, sink), direct, atol=2e-6)
+            self.assertLessEqual(np.ptp(pool.counts), 1)
+        inputs = [[1, 4, 7, 23, 11, 32, 5, 8, 9, 12, 21]]
+        m = load_model(self.root)
+        target = m.block(inputs, [m.state(32)], all_logits=True)
+        m.context_shards = pool
+        measured = m.block(inputs, [m.state(32)], all_logits=True)
+        np.testing.assert_allclose(measured, target, atol=1e-5)
+        self.assertLessEqual(np.ptp(pool.counts), 1)
+
+    def test_mask_vs_bounded_consumer_replay(self):
+        # The long path still computes every masked-away decoder token. The short
+        # path computes the same shared latent timeline but omits those layers.
+        m = load_model(self.root)
+        head = m.enable_dspark()
+        for length in (1, 21, 22, 23, 73, 98):
+            inputs = [1] + [i % 43 + 3 for i in range(length - 1)]
+            mask, compact = m.state(length + 32), m.state(length + 32)
+            start = m.prepare_prompt(mask, length)
+            self.assertEqual(start, m.prepare_prompt(compact, length))
+            reference = m.block([inputs], [mask], all_logits=True)[0, start:]
+            before = m.expert_load.copy()
+            saved = m.prime_sources(inputs[:start], compact)
+            result = m.block([inputs[start:]], [compact], all_logits=True)[0]
+            np.testing.assert_allclose(result, reference, atol=1e-6)
+            self.assertEqual(saved, 2 * max(length - 22, 0))
+            calls = (m.expert_load - before).sum(1) // 2
+            np.testing.assert_array_equal(calls, [length] * 4 + [length - start] * 2)
+            self.assertEqual(head.predict(mask, 4)[0], head.predict(compact, 4)[0])
+            wrong = [11, 24, 30, 32, 29]
+            m.block([wrong], [compact])
+            compact.position = length
+            for token in (29, 19, 24):
+                a = m.advance([token], [mask])
+                b = m.advance([token], [compact])
+                np.testing.assert_allclose(b, a, atol=1e-6)
+        with self.assertRaises(ValueError):
+            m.prime_sources([1], compact)
+
+    def test_compact_scheduler_with_seeded_sampling(self):
+        from engine import Sequence
+
+        m = load_model(self.root)
+        m.compact = True
+        jobs = Engine(m, draft=m.enable_dspark(), chunk=4)
+        text = "花溪的图书：" * 11
+        tokens = Sequence(m, Request(text, 6)).ids
+        cut = max(0, len(tokens) - 22)
+        a = jobs.run([Request(text, 6, temperature=0.6, seed=17), Request("临海", 4)])[0]
+        self.assertEqual(jobs.stats.skipped_layer_tokens, cut * 2)
+        b = Engine(m, chunk=17).run([Request(text, 6, temperature=0.6, seed=17)])[0]
+        self.assertEqual(a, b)
+        self.assertNotIn(tokens[:-1], jobs.prefixes.data)

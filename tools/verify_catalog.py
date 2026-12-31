@@ -10,10 +10,13 @@ ROOT = Path(__file__).resolve().parents[1]
 projects = sorted(p for p in (ROOT / "projects").iterdir() if p.is_dir())
 assert [p.name[:3] for p in projects] == [f"{i:02d}-" for i in range(1, 21)]
 docs = [ROOT / "README.md", ROOT / "README.en.md", ROOT / "docs/2026-12-31-周榜重写/验证.md"]
+comparison = ROOT / "docs/2026-12-31-原版功能对照"
+docs.append(comparison / "README.md")
 for index in docs:
     content = index.read_text()
     for project in projects:
         assert f"projects/{project.name})" in content, (index, project.name)
+docs.append(comparison / "硬件验收.md")
 for project in projects:
     assert (project / "test.sh").stat().st_size > 0, project
     docs.append(project / "README.md")

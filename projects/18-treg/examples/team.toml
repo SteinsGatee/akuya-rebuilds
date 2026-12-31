@@ -1,0 +1,47 @@
+port = 4180
+
+[providers.stockroom]
+base = "http://127.0.0.1:4181"
+token_env = "STOCKROOM_KEY"
+
+[tools.check_stock]
+description = "按货号查询本机演示仓库"
+provider = "stockroom"
+method = "GET"
+path = "/stock"
+units = 1
+required = ["sku"]
+[tools.check_stock.fields.sku]
+type = "string"
+minLength = 1
+maxLength = 24
+
+[teams.warehouse]
+allow = ["check_stock"]
+daily_units = 30
+local_ids = ["count-boxes"]
+
+[skills.stock-lookup]
+team = "warehouse"
+tools = ["check_stock"]
+include = ["examples/stock.json"]
+
+[skills.pack-order]
+team = "warehouse"
+tools = ["check_stock"]
+include = ["examples/stock.json", "examples/box.json", "references/units.md"]
+
+[clients.dispatch]
+team = "warehouse"
+token_env = "DESK_TOKEN"
+allow = ["check_stock"]
+daily_units = 20
+skills = ["stock-lookup","pack-order"]
+local_ids = ["count-boxes"]
+
+[clients.visitor]
+team = "warehouse"
+token_env = "GUEST_TOKEN"
+allow = ["check_stock"]
+daily_units = 5
+skills = ["stock-lookup"]

@@ -99,4 +99,6 @@ xcodebuild -project App/RouteCast.xcodeproj -scheme RouteCastDemo \
 
 `sh test.sh` 检查分段路线、手绘闭合、日期变更线、中段起跑、实时速度、暂停、短暂停顿、转弯减速、重复模式、目标值、摇杆巡航、URL 指令、备份去重与 GPX/NMEA 双向转换，实际发送 11 个本机 UDP 数据报。在 macOS 还会运行界面状态测试、检查工程配置并编译本地 App。地图搜索和道路规划的线上返回、用户设备的定位授权和快捷指令触发需要在对应系统试用，自动化测试使用虚构坐标。
 
+有完整 Xcode 和 iPhone 模拟器运行时时，在本目录执行 `python3 test_simulator.py`。它创建单独的临时 iPhone，运行 [XCTest 操作测试](Tests/RouteCastUITests.swift)，结束后删除这台临时设备。流程会加载自带路线，依次开始、暂停、继续和停止，再打开实测面板，检查导出按钮与 RMC、GGA 报文。
+
 对照 [Reloc 项目说明](https://github.com/Reukix/Reloc/blob/5ee13f299d02a16b49c3e9623b78bce025ce409f/README.md) 独立实现测试功能。真实位置只在用户点「读取一次设备位置」时用于偏差对照，不计入测试轨迹。测试范围为自有 App、本机回环接收器和官方模拟器。没有接入 iAP2、MFi 或系统私有定位服务，不修改真机系统位置。当前使用 WGS-84、Apple 底图和中文界面，不含其他坐标系转换、第三方瓦片、地形高程服务或后台保活。

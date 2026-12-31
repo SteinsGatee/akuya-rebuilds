@@ -1,6 +1,7 @@
 """Resolve an authenticated tool call, reserve its budget, then forward only validated fields."""
 from contextlib import closing
 from datetime import datetime, timezone
+from pathlib import Path
 import hmac
 import os
 import re
@@ -11,6 +12,7 @@ from urllib.request import build_opener, HTTPRedirectHandler
 from uuid import uuid4
 
 
+from catalog import Catalog
 from protocols import Fault, need, clean, inventory, invoke
 from schema import check_schema, validate
 
@@ -104,7 +106,7 @@ def provider(spec, env, secrets):
 def preview(config, env=None):
     env = os.environ if env is None else env
     http, secrets, catalog = build_opener(NoRedirect()), set(), {}
-    for name, setup in config["providers"].items():
+    for name, setup in config.get("providers",{}).items():
         if "kind" not in setup:
             continue
         endpoint = provider(setup,env,secrets)
@@ -118,7 +120,7 @@ class Relay:
         self.providers, self.tools, self.clients, self.routes = {}, {}, {}, {}
         self.secrets = set()
         self.http = build_opener(NoRedirect())
-        for name, spec in config["providers"].items():
+        for name, spec in config.get("providers",{}).items():
             endpoint = provider(spec,env,self.secrets)
             self.providers[name] = endpoint
             if "kind" not in spec:
@@ -162,7 +164,9 @@ class Relay:
                 need(set(allowed).intersection(self.routes[alias]["tools"]),f"{name} 未获准使用路由下的实际工具")
             need(type(spec["daily_units"]) is int and spec["daily_units"]>=0, f"{name} 的 daily_units 需要非负整数")
             self.clients[name] = {**spec, "token":token}
-        need(self.clients and self.tools,"请至少设置一个客户端和工具")
+        need(self.clients and (self.tools or config.get("skills") or any(t.get("local_ids") for t in self.teams.values())),
+             "请至少设置一个客户端和可用的工具或技能")
+        self.catalog = Catalog(Path(db_path).resolve().parent,config,self.clients,self.teams,self.secrets)
         self.ledger = Ledger(db_path)
 
     def register(self,name,spec):

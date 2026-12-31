@@ -23,10 +23,17 @@ def mcp(relay, client, msg):
     elif method == "initialize":
         versions = ("2025-11-25", "2025-06-18", "2025-03-26")
         version = params.get("protocolVersion")
-        answer["result"] = {"protocolVersion": version if version in versions else versions[0], "capabilities": {"tools": {}},
+        answer["result"] = {"protocolVersion": version if version in versions else versions[0], "capabilities": {"tools": {}, "resources": {}},
                             "serverInfo": {"name": "relay-desk", "version": "1.0.0"}}
     elif method == "ping":
         answer["result"] = {}
+    elif method == "resources/list":
+        answer["result"] = {"resources":relay.catalog.resources(client)}
+    elif method == "resources/read":
+        try:
+            answer["result"] = {"contents":[relay.catalog.resource(client,params.get("uri"))]}
+        except Fault as exc:
+            answer["error"] = {"code":-32002,"message":exc.error["detail"]}
     elif method == "tools/list":
         answer["result"] = {"tools": [{"name": item["name"], "inputSchema": item["inputSchema"],
                                          "description": f"{item['description']}（每次 {item['units']} 点）"}
@@ -86,6 +93,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.command == "GET":
             if path.path == "/mcp":
                 return 405, None
+            if path.path == "/v1/skills":
+                return 200, {"skills":relay.catalog.list(client,parse_qs(path.query).get("q",[""])[0])}
+            if path.path.startswith("/v1/skills/"):
+                return 200, relay.catalog.get(client,path.path.removeprefix("/v1/skills/"))
+            if path.path == "/v1/local-grants":
+                return 200, relay.catalog.grants(client)
             if path.path == "/v1/tools":
                 q = parse_qs(path.query).get("q", [""])[0]
                 return 200, {"tools": relay.list(client, q)}
