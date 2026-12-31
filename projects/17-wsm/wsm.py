@@ -32,6 +32,8 @@ def signed(value, bits=64):
 
 
 class MacProcess:
+    supported = SUPPORTED
+
     def __init__(self, image, stdin=b"", alert=None):
         self.cpu = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
         self.input = stdin
@@ -61,7 +63,7 @@ class MacProcess:
         self.cpu.hook_add(UC_HOOK_CODE, self.import_call, begin=STUBS, end=RETURN - 1)
 
     def resolve(self, name):
-        if name not in SUPPORTED:
+        if name not in self.supported:
             raise Unsupported(f"尚未实现导入函数 {name}")
         if name not in self.symbols:
             address = STUBS + 4 * len(self.symbols)

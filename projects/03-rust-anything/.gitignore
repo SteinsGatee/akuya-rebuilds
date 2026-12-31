@@ -1,3 +1,6 @@
 .ferry/
 __pycache__/
 trial/
+examples/shop/rust/
+rust/*/runtime/
+trial-shop/

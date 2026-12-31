@@ -1,0 +1,5 @@
+{
+  "name":"release-digest",
+  "description":"把两次 Git 提交之间的改动整理成按模块分组的版本说明素材。",
+  "version":"1.0.0"
+}

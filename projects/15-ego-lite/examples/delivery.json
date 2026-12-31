@@ -1,0 +1,13 @@
+[
+  { "action":"open", "as":"shop", "url":"http://127.0.0.1:4319/" },
+  { "action":"fill", "target":{"label":"收货城市"}, "text":"苏州" },
+  { "action":"select", "target":{"role":"combobox","name":"送达时段"}, "label":"下午" },
+  { "action":"click", "target":{"role":"button","name":"记住偏好"} },
+  { "action":"wait_for", "by":{"text":"苏州 · 下午"} },
+  { "action":"capture", "filename":"送达偏好.png", "fullPage":true },
+  { "action":"open", "as":"check", "url":"http://127.0.0.1:4319/" },
+  { "action":"wait", "text":"苏州 · 下午" },
+  { "action":"activate", "tab":"shop" },
+  { "action":"download", "target":"下载发货单", "filename":"发货单.csv" },
+  { "action":"close", "tab":"check" }
+]

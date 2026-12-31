@@ -1,0 +1,35 @@
+port = 4190
+
+[providers.book]
+kind = "mcp"
+base = "http://127.0.0.1:4191/mcp"
+token_env = "BOOK_KEY"
+publish = { stock = 2, reserve = 4 }
+
+[providers.market]
+kind = "openapi"
+base = "http://127.0.0.1:4192"
+spec = "/openapi.json"
+token_env = "MARKET_KEY"
+key_header = "X-Api-Key"
+publish = { stock = 1, dispatch = 3 }
+
+[routes.stock]
+tools = ["book__stock", "market__stock"]
+policy = "lowest_units"
+
+[teams.shop]
+daily_units = 8
+allow = ["stock", "book__stock", "market__stock", "market__dispatch", "book__reserve"]
+
+[clients.manager]
+token_env = "DESK_TOKEN"
+allow = ["stock", "book__stock", "market__stock", "market__dispatch", "book__reserve"]
+daily_units = 7
+team = "shop"
+
+[clients.helper]
+token_env = "GUEST_TOKEN"
+allow = ["stock", "book__stock"]
+daily_units = 5
+team = "shop"

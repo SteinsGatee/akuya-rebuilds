@@ -1,0 +1,5 @@
+{
+  "name":"workspace-check",
+  "description":"检查项目启动入口、测试命令、锁文件与说明是否齐全。",
+  "version":"1.0.0"
+}

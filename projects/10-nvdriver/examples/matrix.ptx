@@ -1,0 +1,53 @@
+.version 7.0
+.target sm_52
+.address_size 64
+.visible .entry matrix(
+    .param .u64 left_ptr,
+    .param .u64 right_ptr,
+    .param .u64 output_ptr,
+    .param .u32 size
+)
+{
+    .reg .pred %p<3>;
+    .reg .b32 %r<12>;
+    .reg .b64 %d<10>;
+    .reg .f32 %f<3>;
+
+    ld.param.u32 %r0, [size];
+    mov.u32 %r1, %ctaid.x;
+    mov.u32 %r2, %ntid.x;
+    mov.u32 %r3, %tid.x;
+    mad.lo.u32 %r4, %r1, %r2, %r3;
+    mov.u32 %r1, %ctaid.y;
+    mov.u32 %r2, %ntid.y;
+    mov.u32 %r3, %tid.y;
+    mad.lo.u32 %r5, %r1, %r2, %r3;
+    setp.ge.u32 %p0, %r4, %r0;
+    @%p0 bra done;
+    setp.ge.u32 %p1, %r5, %r0;
+    @%p1 bra done;
+    ld.param.u64 %d0, [left_ptr];
+    ld.param.u64 %d1, [right_ptr];
+    ld.param.u64 %d2, [output_ptr];
+    mov.u32 %r6, 0;
+    mov.f32 %f2, 0f00000000;
+loop_k:
+    mad.lo.u32 %r7, %r5, %r0, %r6;
+    mad.lo.u32 %r8, %r6, %r0, %r4;
+    mul.wide.u32 %d3, %r7, 4;
+    mul.wide.u32 %d4, %r8, 4;
+    add.u64 %d5, %d0, %d3;
+    add.u64 %d6, %d1, %d4;
+    ld.global.f32 %f0, [%d5];
+    ld.global.f32 %f1, [%d6];
+    fma.rn.f32 %f2, %f0, %f1, %f2;
+    add.u32 %r6, %r6, 1;
+    setp.lt.u32 %p2, %r6, %r0;
+    @%p2 bra loop_k;
+    mad.lo.u32 %r9, %r5, %r0, %r4;
+    mul.wide.u32 %d7, %r9, 4;
+    add.u64 %d8, %d2, %d7;
+    st.global.f32 [%d8], %f2;
+done:
+    ret;
+}

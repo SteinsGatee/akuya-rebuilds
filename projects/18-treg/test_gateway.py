@@ -1,3 +1,4 @@
+from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from http.server import ThreadingHTTPServer
@@ -110,7 +111,7 @@ class TestRelay(unittest.TestCase):
         self.assertEqual(usage["remaining"],1)
         self.assertEqual(self.http("/v1/usage", token="GUEST_TOKEN")["remaining"],10)
         self.http("/v1/call/quote_delivery", {"grams":100,"speed":"express"}, status=429)
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db:
             history = str(db.execute("SELECT * FROM calls").fetchall())
             self.assertNotIn("A-10",history)
             self.assertIn(stock["trace"],history)

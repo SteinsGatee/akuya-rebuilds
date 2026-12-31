@@ -114,7 +114,8 @@ test('stdio MCP returns only protocol messages and enforces action schemas', asy
   ].join('\n'))).map(x=>JSON.parse(x));
   assert.equal(results.length,8);
   assert.equal(results[0].result.protocolVersion,'2025-06-18');
-  assert.equal(results[1].result.tools.length,11);
+  assert.ok(results[1].result.tools.some(t=>t.name==='download'));
+  assert.ok(results[1].result.tools.some(t=>t.name==='run_steps'));
   assert.match(results[2].result.content[0].text,/暂无偏好/);
   assert.equal(results[3].result.content[0].mimeType,'image/png');
   assert.equal(results[4].result.isError,true);

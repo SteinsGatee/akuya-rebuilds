@@ -2,6 +2,6 @@
   "name": "tab-cabinet",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test test.mjs" },
+  "scripts": { "test": "node --test --test-concurrency=1 test.mjs extended.test.mjs" },
   "dependencies": { "playwright-core": "1.66.1" }
 }

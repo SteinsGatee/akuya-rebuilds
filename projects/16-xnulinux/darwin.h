@@ -20,7 +20,7 @@ struct dw_frame {
     dw_long x[8];
     dw_long x16;
     dw_word carry;
-    dw_word reserved;
+    dw_word mapped_size;
     dw_byte mem[1024];
 };
 
@@ -29,6 +29,12 @@ struct dw_frame {
 #define DW_DEPTH 4
 #define DW_MSG_MAX 256
 #define DW_TASK 0x103
+#define DW_MEM_SIZE 65536
+#define DW_FILE_MAX 8192
+#define DW_FILES 8
+#define DW_DESCRIPTORS 16
+#define DW_REGIONS 16
+#define DW_VM_BUDGET (32u * 1024u * 1024u)
 
 struct dw_host {
     dw_word pid, ppid, uid, euid, gid, egid, page_size, ncpu;
@@ -45,13 +51,32 @@ struct dw_message {
 };
 
 struct dw_port {
-    dw_word name, sends, first, count;
+    dw_word name, sends, first, count, sequence, made;
     struct dw_message messages[DW_DEPTH];
+};
+
+struct dw_node {
+    char name[96];
+    dw_word size, refs;
+    dw_byte data[DW_FILE_MAX];
+};
+
+struct dw_open_file {
+    dw_word node, flags, position, refs;
+};
+
+struct dw_region {
+    dw_long address;
+    dw_word bytes, protection, maximum;
 };
 
 struct dw_task {
     dw_word serial;
     struct dw_port ports[DW_PORTS];
+    struct dw_node files[DW_FILES];
+    struct dw_open_file opened[DW_DESCRIPTORS];
+    dw_word descriptors[DW_DESCRIPTORS];
+    struct dw_region regions[DW_REGIONS];
 };
 
 void dw_dispatch(struct dw_task *task, struct dw_frame *frame, const struct dw_host *host);

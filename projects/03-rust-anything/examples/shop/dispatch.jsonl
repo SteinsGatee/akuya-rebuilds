@@ -1,0 +1,5 @@
+{"function":"route","args":[" London ",false]}
+{"function":"route","args":["東京",true]}
+{"function":"route","args":["",false]}
+{"function":"surname","args":["  Cao Wei  "]}
+{"function":"surname","args":[""]}

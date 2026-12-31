@@ -2,6 +2,8 @@ import { chromium } from 'playwright-core';
 import { mkdirSync, readFileSync, writeFileSync, lstatSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { controls, describe, locator } from './targets.mjs';
+import { outputFile, saveDownload, savePNG } from './files.mjs';
 
 function profile(name) {
   if (!/^[a-z][a-z0-9-]{0,47}$/.test(name ?? '')) throw Error('空间名限小写字母开头，可用数字和短横线');
@@ -35,7 +37,7 @@ export function readSpace(name) {
   }
   const data = JSON.parse(readFileSync(file, 'utf8'));
   if (name !== data.name || !Array.isArray(data.origins) || !data.origins.length) throw Error('空间配置无效');
-  return { directory, origins: new Set(data.origins) };
+  return { directory, exports:join(root, 'exports'), origins: new Set(data.origins) };
 }
 
 function permitted(url, origins) {
@@ -61,34 +63,9 @@ export async function login(name, url, wait) {
   } finally { await ctx.close(); }
 }
 
-const controls = [
-  'button','a[href]','input:not([type=hidden])','select','textarea','[role=button]',
-  '[role=link]','[role=tab]','[contenteditable=true]','[role=checkbox]'
-].join(',');
-const sensitive = [
-  'input[type=password]', 'input[type=file]', '[autocomplete*=password]',
-  '[autocomplete*=one-time-code]', '[autocomplete*=cc-]'
-].join(',');
-
 function safeUrl(url) {
   const u = new URL(url);
-  return u.origin + u.pathname;
-}
-
-async function describe(el, sensitive) {
-  const tag = el.tagName.toLowerCase();
-  const role = el.getAttribute('role') || (
-    tag === 'a' ? 'link' : tag === 'input' ? el.type : tag
-  );
-  const name = el.getAttribute('aria-label') ||
-    el.getAttribute('aria-labelledby')?.split(/\s+/).map(id => document.getElementById(id)?.innerText).join(' ') ||
-    el.labels?.[0]?.innerText || (tag === 'input' ? el.placeholder : el.innerText) || el.title || '';
-  const hidden = el.matches(sensitive);
-  return {
-    role, name: hidden ? '手动处理' : name.trim().slice(0, 120),
-    enabled: !hidden && !el.matches(':disabled,[aria-disabled=true]'),
-    ...(tag === 'select' && { choices: [...el.options].slice(0, 50).map(o => o.label) })
-  };
+  return u.protocol === 'about:' ? u.href : u.origin + u.pathname;
 }
 
 export class Cabinet {
@@ -97,10 +74,13 @@ export class Cabinet {
   #refs = new Map();
   #serial = 0;
 
-  static async open(name) {
-    const { directory, origins } = readSpace(name);
+  #frames = new WeakMap();
+  #nextFrame = 0;
+
+  static async open(name, visible = false) {
+    const { directory, exports, origins } = readSpace(name);
     const context = await chromium.launchPersistentContext(directory, {
-      channel: 'chrome', headless: true, acceptDownloads: false, serviceWorkers: 'block',
+      channel: 'chrome', headless: !visible, acceptDownloads: true, serviceWorkers: 'block',
       viewport: { width: 1280, height: 800 }
     });
     try {
@@ -116,14 +96,15 @@ export class Cabinet {
       const previous = context.pages();
       const blank = await context.newPage();
       await Promise.all(previous.map(page => page.close()));
-      return new Cabinet(context, origins, blank);
+      return new Cabinet(context, origins, blank, exports);
     } catch (error) {
       await context.close();
       throw error;
     }
   }
 
-  constructor(context, origins, blank) {
+  constructor(context, origins, blank, exports) {
+    this.exports = exports;
     this.context = context;
     this.origins = origins;
     this.blank = blank;
@@ -134,16 +115,15 @@ export class Cabinet {
     for (const [id, p] of this.#tabs) if (p === page) return id;
     const id = 't' + ++this.#next;
     this.#tabs.set(id, page);
-    page.on('framenavigated', frame => {
-      if (frame === page.mainFrame()) this.#clear(id);
-    });
+    page.on('framenavigated', frame => this.#clear(id, frame === page.mainFrame() ? null : frame));
+    page.on('framedetached', frame => this.#clear(id, frame));
     page.on('close', () => { this.#tabs.delete(id); this.#clear(id); });
     return id;
   }
 
-  #clear(tab) {
+  #clear(tab, frame = null) {
     for (const [ref, entry] of this.#refs) {
-      if (entry.tab === tab) {
+      if (entry.tab === tab && (!frame || frame === entry.frame)) {
         this.#refs.delete(ref);
         entry.handle.dispose().catch(() => {});
       }
@@ -157,23 +137,77 @@ export class Cabinet {
     return page;
   }
 
+  #frameId(frame) {
+    if (!frame.parentFrame()) return 'main';
+    if (!this.#frames.has(frame)) this.#frames.set(frame, 'f' + ++this.#nextFrame);
+    return this.#frames.get(frame);
+  }
+
+  #allowed(frame) {
+    if (!frame || frame.isDetached()) return false;
+    for (let f = frame; f; f = f.parentFrame()) {
+      if (f.parentFrame() && ['about:blank', 'about:srcdoc'].includes(f.url())) continue;
+      if (!permitted(f.url(), this.origins)) return false;
+    }
+    return true;
+  }
+
+  #find(page, by) {
+    const frame = page.frames().find(f => this.#frameId(f) === (by?.frame ?? 'main'));
+    if (!this.#allowed(frame)) throw Error('子页面已关闭或没有授权');
+    return { frame, node: locator(frame, by) };
+  }
+
+  async #remember(tab, frame, handle) {
+    const info = await describe(handle);
+    if (!this.#allowed(frame)) throw Error('子页面已变化，请重新 snapshot');
+    const ref = info.enabled ? 'e' + ++this.#serial : null;
+    if (ref) this.#refs.set(ref, { tab, frame, handle });
+    else await handle.dispose();
+    return { ...info, frame: this.#frameId(frame), ref };
+  }
+
   async #snapshot(tab) {
     const page = this.#page(tab);
     this.#clear(tab);
-    const items = [];
-    const handles = await page.locator(controls).elementHandles();
-    for (const handle of handles) {
-      if (!(await handle.isVisible()) || items.length >= 100) { await handle.dispose(); continue; }
-      const info = await handle.evaluate(describe, sensitive);
-      const ref = 'e' + ++this.#serial;
-      if (info.enabled) this.#refs.set(ref, { tab, handle });
-      else await handle.dispose();
-      items.push({ ...info, ref: info.enabled ? ref : null });
+    const items = [], frames = [];
+    let text = '', truncated = false;
+    for (const frame of page.frames()) {
+      if (!this.#allowed(frame)) continue;
+      if (frame.parentFrame()) {
+        const host = await frame.frameElement();
+        const visible = await host.isVisible();
+        await host.dispose();
+        if (!visible) continue;
+      }
+      const id = this.#frameId(frame);
+      const body = await frame.locator('body').innerText();
+      if (!this.#allowed(frame)) throw Error('页面已变化，请重新 snapshot');
+      const part = id === 'main' ? body : '\n[' + id + '] ' + body;
+      if (part.length + text.length > 6000) truncated = true;
+      text += part.slice(0, 6000 - text.length);
+      frames.push({ id, parent: frame.parentFrame() ? this.#frameId(frame.parentFrame()) : null,
+        url: safeUrl(frame.url()) });
+      const handles = await frame.locator(controls).elementHandles();
+      for (const handle of handles) {
+        if (items.length >= 100) { truncated = true; await handle.dispose(); continue; }
+        if (!await handle.isVisible()) { await handle.dispose(); continue; }
+        items.push(await this.#remember(tab, frame, handle));
+      }
     }
-    const text = await page.locator('body').innerText();
     check(page.url(), this.origins);
-    return { tab, url: safeUrl(page.url()), title: await page.title(), text: text.slice(0, 6000), items,
-      truncated: text.length > 6000 || handles.length > 100 };
+    return { tab, url:safeUrl(page.url()), title:await page.title(), text, items, frames, truncated };
+  }
+
+  async #screenshot(page, fullPage) {
+    const mask = [];
+    for (const frame of page.frames()) {
+      if (this.#allowed(frame)) mask.push(frame.locator('input,textarea,[contenteditable=true]'));
+      else if (frame.parentFrame()) mask.push(frame.parentFrame().locator('iframe'));
+    }
+    const bytes = await page.screenshot({ type:'png', mask, fullPage, animations:'disabled' });
+    check(page.url(), this.origins);
+    return bytes;
   }
 
   async execute(action, args = {}) {
@@ -206,10 +240,40 @@ export class Cabinet {
     }
     const page = this.#page(tab);
     if (action === 'snapshot') return this.#snapshot(tab);
-    if (action === 'screenshot') {
-      const bytes = await page.screenshot({ type: 'png', mask: [page.locator('input,textarea,[contenteditable=true],iframe')] });
-      check(page.url(), this.origins);
-      return { image: bytes.toString('base64') };
+    if (action === 'screenshot' || action === 'capture') {
+      const bytes = await this.#screenshot(page, args.fullPage ?? false);
+      if (action === 'capture') return { tab, ...savePNG(this.exports, args.filename, bytes) };
+      return { tab, image: bytes.toString('base64') };
+    }
+    if (action === 'locate' || action === 'wait_for') {
+      const { frame, node } = this.#find(page, args.by);
+      const state = action === 'wait_for' ? args.state ?? 'visible' : 'visible';
+      await node.waitFor({ state, timeout:args.timeoutMs ?? 8000 });
+      if (action === 'wait_for') return this.#snapshot(tab);
+      const handle = await node.elementHandle();
+      const item = await this.#remember(tab, frame, handle);
+      if (!item.ref) throw Error('此控件没有操作权限或需要手动处理');
+      return {tab, ...item};
+    }
+    if (action === 'wait_url') {
+      check(args.url, this.origins);
+      await page.waitForURL(url => safeUrl(url.href) === safeUrl(args.url), { timeout:args.timeoutMs ?? 8000 });
+      return this.#snapshot(tab);
+    }
+    if (action === 'scroll') {
+      await page.mouse.wheel(0, args.pixels);
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const position = await page.evaluate(() => ({ top:scrollY, height:document.documentElement.scrollHeight }));
+      return { ...await this.#snapshot(tab), position };
+    }
+    if (action === 'navigate' || action === 'reload' || action === 'forward' || action === 'activate') {
+      if (action === 'navigate') {
+        check(args.url, this.origins);
+        await page.goto(args.url, {waitUntil:'domcontentloaded'});
+      } else if (action === 'reload') await page.reload({waitUntil:'domcontentloaded'});
+      else if (action === 'forward') await page.goForward({waitUntil:'domcontentloaded'});
+      else await page.bringToFront();
+      return this.#snapshot(tab);
     }
     if (action === 'wait') {
       if (!args.text?.trim()) throw Error('请指定等待的文字');
@@ -223,8 +287,18 @@ export class Cabinet {
     const entry = this.#refs.get(args.ref);
     if (!entry || entry.tab !== tab) throw Error('控件引用无效或已过期，请重新 snapshot');
     const handle = entry.handle;
-    if (!(await handle.evaluate(describe, sensitive)).enabled) throw Error('此控件需要手动处理');
+    if (!this.#allowed(entry.frame) || !(await describe(handle)).enabled) throw Error('此控件需要手动处理');
     switch (action) {
+      case 'download': {
+        outputFile(this.exports, args.filename);
+        const [download] = await Promise.all([page.waitForEvent('download'), handle.click()]);
+        const saved = await saveDownload(this.exports, args.filename, download, url => permitted(url, this.origins));
+        return { ...await this.#snapshot(tab), ...saved };
+      }
+      case 'check': await handle.check(); break;
+      case 'uncheck': await handle.uncheck(); break;
+      case 'hover': await handle.hover(); break;
+      case 'dblclick': await handle.dblclick(); break;
       case 'click': await handle.click(); break;
       case 'fill': await handle.fill(args.text); break;
       case 'select': await handle.selectOption({ label: args.label }); break;

@@ -1,0 +1,11 @@
+[[units]]
+name = "checkout"
+source = "receipts.py"
+functions = ["code", "tags", "order", "mean"]
+cases = "checkout.jsonl"
+
+[[units]]
+name = "dispatch"
+source = "addresses.py"
+functions = ["route", "surname"]
+cases = "dispatch.jsonl"

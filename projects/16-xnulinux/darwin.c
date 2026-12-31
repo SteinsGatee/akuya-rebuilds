@@ -8,13 +8,14 @@
 
 /* These are Darwin status codes, independent of the host's errno values. */
 enum {
-    K_NO_SPACE = 3, K_ARGUMENT = 4, K_NAME = 15, K_TASK = 16, K_RIGHT = 17,
+    K_ADDRESS = 1, K_PROTECTION = 2, K_NO_SPACE = 3, K_ARGUMENT = 4, K_NAME = 15, K_TASK = 16, K_RIGHT = 17,
     SEND_DATA = 0x10000002, SEND_DEST = 0x10000003, SEND_TIMEOUT = 0x10000004,
     SEND_RIGHT = 0x1000000a, SEND_HEADER = 0x10000010, SEND_OPTIONS = 0x10000013,
     RECV_NAME = 0x10004002, RECV_TIMEOUT = 0x10004003,
     RECV_LARGE = 0x10004004, RECV_DATA = 0x10004008,
     D_EPERM = 1, D_ENOENT = 2, D_ENOMEM = 12, D_EFAULT = 14,
-    D_EINVAL = 22, D_ENOSYS = 78
+    D_EINVAL = 22, D_ENOSYS = 78, D_EBADF = 9, D_EEXIST = 17,
+    D_EMFILE = 24, D_EFBIG = 27, D_ENOSPC = 28, D_ENAMETOOLONG = 63
 };
 
 static void *guest(struct dw_frame *f, dw_long offset, dw_long len)
@@ -23,6 +24,8 @@ static void *guest(struct dw_frame *f, dw_long offset, dw_long len)
         return NULL;
     return &f->mem[offset];
 }
+
+#include "services.inc"
 
 static struct dw_port *port_for(struct dw_task *t, dw_word name)
 {
@@ -70,6 +73,7 @@ static dw_word send_message(struct dw_task *t, struct dw_frame *f)
         return SEND_TIMEOUT;
     slot = &port->messages[(port->first + port->count) % DW_DEPTH];
     port->count++;
+    if (h.bits == 20) port->made++;
     slot->size = size;
     memcpy(slot->bytes, input, size);
     h.size = size;
@@ -103,10 +107,11 @@ static dw_word recv_message(struct dw_task *t, struct dw_frame *f)
     memcpy(output + slot->size, trailer, sizeof(trailer));
     port->first = (port->first + 1) % DW_DEPTH;
     port->count--;
+    port->sequence++;
     return 0;
 }
 
-static dw_word mach(struct dw_task *t, struct dw_frame *f, int number)
+static dw_word mach(struct dw_task *t, struct dw_frame *f, int number, const struct dw_host *host)
 {
     dw_long *x = f->x;
     struct dw_port *port;
@@ -114,6 +119,31 @@ static dw_word mach(struct dw_task *t, struct dw_frame *f, int number)
     void *output;
 
     switch (number) {
+    case -10: case -12: case -14: case -15:
+        return vm_request(t, f, number, host->page_size);
+    case -40: {
+        dw_word words[10] = {0};
+        dw_word available, needed = x[2] == 1 ? 1 : 10;
+        void *count = guest(f, x[4], sizeof(available));
+        if (x[0] != DW_TASK) return K_TASK;
+        port = port_for(t, x[1]);
+        if (!port) return K_NAME;
+        output = guest(f, x[3], needed * sizeof(dw_word));
+        if (!count || !output || (x[2]!=1 && x[2]!=2)) return K_ARGUMENT;
+        memcpy(&available,count,sizeof(available));
+        if (available < needed) return K_ARGUMENT;
+        if (needed == 1) words[0] = DW_DEPTH;
+        else {
+            words[1] = port->sequence;
+            words[2] = port->made;
+            words[3] = DW_DEPTH;
+            words[4] = port->count;
+            words[6] = !!port->sends;
+        }
+        memcpy(output, words, needed * sizeof(dw_word));
+        memcpy(count, &needed, sizeof(needed));
+        return 0;
+    }
     case -26: return allocate(t);  /* mach_reply_port */
     case -27: return 0x203;       /* thread_self */
     case -28: return DW_TASK;     /* task_self */
@@ -166,6 +196,7 @@ static dw_word mach(struct dw_task *t, struct dw_frame *f, int number)
             if (x[1] != x[2] || x[3] != 20 || port->sends == 0xffff)
                 return K_ARGUMENT;
             port->sends++;
+            port->made++;
         }
         return 0;
     default:
@@ -223,11 +254,16 @@ void dw_dispatch(struct dw_task *task, struct dw_frame *f, const struct dw_host 
     dw_long result = 0;
 
     f->carry = 0;
+    f->mapped_size = 0;
     if (trap < 0) {
-        f->x[0] = mach(task, f, trap);
+        f->x[0] = mach(task, f, trap, host);
         return;
     }
     switch (trap) {
+    case 3: case 4: case 5: case 6: case 10: case 33: case 41: case 90:
+    case 92: case 95: case 128: case 199: case 201:
+        status = filesystem(task, f, trap, &result);
+        break;
     case 20: result = host->pid; break;
     case 24: result = host->uid; break;
     case 25: result = host->euid; break;

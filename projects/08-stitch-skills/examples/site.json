@@ -1,0 +1,12 @@
+{
+  "project":"demo123",
+  "title":"到站提醒",
+  "audience":"通勤乘客",
+  "device":"MOBILE",
+  "purpose":"乘客在上车时选站，到站前收到提醒。",
+  "direction":"保持纸白底、深蓝线路与大号站名。每屏保留一个主动作。",
+  "pages":[
+    {"id":"first","title":"选择提醒","goal":"让人核对到达站。","sections":["东门站","提醒时间"],"states":["定位关闭"],"links":{"开启提醒":"second"}},
+    {"id":"second","title":"核对提醒","goal":"确认站点和通知状态。","sections":["东门站","通知状态"],"states":["已开启","权限不足"],"links":{"更换站点":"first"}}
+  ]
+}

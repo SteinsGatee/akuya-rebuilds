@@ -10,6 +10,7 @@ import sys
 import tempfile
 import tomllib
 
+from project import COMMANDS, process_project
 from translate import Compiler, LANGS, NAME, functions, lookup, number
 
 
@@ -129,7 +130,12 @@ def store(path, data):
 
 def process(action, config, only):
     root = config.resolve().parent
-    modules = tomllib.loads(config.read_text(encoding="utf-8"))["modules"]
+    manifest = tomllib.loads(config.read_text(encoding="utf-8"))
+    if "units" in manifest:
+        return process_project(action, config, manifest["units"], only)
+    if action not in ("record", "check", "status"):
+        raise ValueError("此操作需要 [[units]] 类型的项目配置")
+    modules = manifest["modules"]
     names = [m["name"] for m in modules]
     if not names or len(names) != len(set(names)) or not all(re.fullmatch(r"[\w-]+", n) for n in names):
         raise ValueError("请为每个模块提供唯一的名称，只用字母、数字、下划线和短横线")
@@ -210,7 +216,7 @@ def main():
     port.add_argument("source", type=Path)
     port.add_argument("function")
     port.add_argument("output", type=Path)
-    for name in ("record", "check", "status"):
+    for name in COMMANDS:
         gate = sub.add_parser(name)
         gate.add_argument("config", type=Path)
         gate.add_argument("--only", metavar="MODULE")

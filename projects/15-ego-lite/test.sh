@@ -1,3 +1,3 @@
 #!/bin/sh
 set -eu
-node --test test.mjs
+node --test --test-concurrency=1 test.mjs extended.test.mjs

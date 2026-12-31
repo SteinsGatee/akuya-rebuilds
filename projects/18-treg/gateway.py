@@ -7,7 +7,8 @@ from pathlib import Path
 import tomllib
 from urllib.parse import urlsplit, parse_qs
 
-from relay import Relay, Fault, dumps
+from protocols import Fault, dumps
+from relay import Relay, preview
 
 
 def mcp(relay, client, msg):
@@ -88,6 +89,12 @@ class Handler(BaseHTTPRequestHandler):
             if path.path == "/v1/tools":
                 q = parse_qs(path.query).get("q", [""])[0]
                 return 200, {"tools": relay.list(client, q)}
+            if path.path == "/v1/calls":
+                return 200, {"calls":relay.ledger.recent(client)}
+            if path.path.startswith("/v1/tools/"):
+                name = path.path.removeprefix("/v1/tools/")
+                relay.resolve(client,name)
+                return 200, next(t for t in relay.list(client) if t["name"] == name)
             if path.path == "/v1/usage":
                 return 200, relay.usage(client)
         elif self.command == "POST":
@@ -118,14 +125,18 @@ def server(relay, port):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("config", type=Path)
+    cli.add_argument("--discover",action="store_true",help="仅显示发现的供应方操作，不调用业务工具")
     options = cli.parse_args()
     try:
         config = tomllib.loads(options.config.read_text(encoding="utf-8"))
+        if options.discover:
+            print(json.dumps(preview(config),ensure_ascii=False,indent=2))
+            raise SystemExit(0)
         relay = Relay(config, options.config.parent / "usage.sqlite")
         with server(relay, config.get("port", 4180)) as app:
             print(f"Relay Desk  http://127.0.0.1:{app.server_port}/mcp", flush=True)
             app.serve_forever()
     except KeyboardInterrupt:
         pass
-    except (OSError, KeyError, TypeError, ValueError) as exc:
+    except (OSError, KeyError, TypeError, ValueError, Fault) as exc:
         cli.error(str(exc))

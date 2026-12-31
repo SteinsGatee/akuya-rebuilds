@@ -1,0 +1,10 @@
+{"function":"code","args":["  Tea_101  "]}
+{"function":"code","args":["中文_ße"]}
+{"function":"tags","args":[["a","  ","b","C_d"]]}
+{"function":"tags","args":[[]]}
+{"function":"order","args":[[{"price":140,"qty":3},{"price":210}],10]}
+{"function":"order","args":[[]]}
+{"function":"order","args":[[{"qty":1}],0]}
+{"function":"order","args":[[],101]}
+{"function":"mean","args":[[1.2,2.6,4.7]]}
+{"function":"mean","args":[[]]}

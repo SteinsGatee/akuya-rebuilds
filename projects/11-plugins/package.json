@@ -2,6 +2,11 @@
   "name": "plugin-bench",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test test.mjs" },
-  "dependencies": { "yaml": "2.9.1" }
+  "scripts": {
+    "test": "node --test test.mjs release.test.mjs"
+  },
+  "dependencies": {
+    "fflate": "0.8.2",
+    "yaml": "2.9.1"
+  }
 }

@@ -179,12 +179,34 @@ def unpack(result, output):
     return names
 
 
+def batch(client, requests, output):
+    """Execute one approved, ordered plan. Persist each response before advancing."""
+    if not isinstance(requests,list) or not requests:
+        raise ValueError("批次需要非空调用列表")
+    for request in requests:
+        if not isinstance(request,dict) or request.get("arguments",{}).get("projectId") in (None,"draft","demo123"):
+            raise ValueError("请替换为自己已确认的项目 ID")
+    if len({r["arguments"]["projectId"] for r in requests}) != 1:
+        raise ValueError("每批只能操作一个已确认的项目")
+    output.mkdir()
+    files=[]
+    for index,request in enumerate(requests,1):
+        result = client.call(request)
+        target = output / f"result-{index:02}.json"
+        target.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+        files.append(target.name)
+    return files
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--api", choices=("v1", "v2"), help="显式选择 Stitch MCP 端点版本")
     subs = cli.add_subparsers(dest="mode", required=True)
     subs.add_parser("tools")
     subs.add_parser("call").add_argument("request", type=Path)
+    sequence = subs.add_parser("batch")
+    sequence.add_argument("plan",type=Path)
+    sequence.add_argument("output",type=Path)
     save = subs.add_parser("unpack")
     save.add_argument("result", type=Path)
     save.add_argument("output", type=Path)
@@ -198,7 +220,10 @@ def main():
             request = json.loads(args.request.read_text(encoding="utf-8")) if args.mode == "call" else None
             client = Client(key, endpoint)
             client.connect()
-            value = client.tools() if args.mode == "tools" else client.call(request)
+            if args.mode == "batch":
+                value = batch(client,json.loads(args.plan.read_text(encoding="utf-8")),args.output)
+            else:
+                value = client.tools() if args.mode == "tools" else client.call(request)
         result = json.dumps(value, ensure_ascii=False, indent=2)
         print(result)
     except (OSError, ValueError, KeyError) as exc:

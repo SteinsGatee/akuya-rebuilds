@@ -2,48 +2,32 @@ import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { Cabinet, createSpace, login } from './browser.mjs';
 
-const commands = {
-  open: ['打开授权地址，在新标签页返回可点击控件和内容。', 'url'],
-  tabs: ['列出可用标签页。'],
-  snapshot: ['读取当前文字和控件。每次读取替换该页的旧控件引用。', 'tab'],
-  click: ['点击控件，可触发表单提交。仅执行用户授权的动作。', 'tab', 'ref'],
-  fill: ['在普通输入框填入文字。密码等字段需手动处理。', 'tab', 'ref', 'text'],
-  select: ['按可见选项名称选择下拉项。', 'tab', 'ref', 'label'],
-  press: ['对控件按 Enter、Escape、ArrowUp、ArrowDown、Tab 或 Space。', 'tab', 'ref', 'key'],
-  wait: ['等待页面出现指定文字，最多八秒。', 'tab', 'text'],
-  screenshot: ['读取当前视口 PNG，遮挡常见输入框和嵌入页面。', 'tab'],
-  back: ['返回上一页。', 'tab'],
-  close: ['关闭指定标签页。', 'tab']
-};
-const tools = Object.entries(commands).map(([name, [description, ...keys]]) => ({
-  name, description, inputSchema: {
-    type: 'object', properties: Object.fromEntries(keys.map(k => [k, { type: 'string' }])),
-    required: keys, additionalProperties: false
-  }
-}));
+import { tools, validate, steps } from './actions.mjs';
 
-function validate(name, args) {
-  if (!Object.hasOwn(commands, name)) throw Error('不支持的操作');
-  const expected = commands[name].slice(1);
-  if (!args || expected.some(k => typeof args[k] !== 'string') || Object.keys(args).some(k => !expected.includes(k))) {
-    throw Error('需要参数 ' + expected.join(', '));
-  }
+async function run(cabinet, file, visible) {
+  const plan = JSON.parse(readFileSync(file, 'utf8'));
+  const prompt = visible && createInterface({input:process.stdin,output:process.stderr});
+  const manual = visible && (async (index, action) => {
+    const answer = await prompt.question('第 ' + index + ' 步 ' + action + '，回车继续或 q 停止。');
+    if (answer.trim().toLowerCase()==='q') throw Error('已手动停止');
+  });
+  try { await steps(cabinet,plan,result=>console.log(JSON.stringify(result)),manual); }
+  finally { if (prompt) prompt.close(); }
 }
 
-async function run(cabinet, file) {
-  const steps = JSON.parse(readFileSync(file, 'utf8'));
-  if (!Array.isArray(steps)) throw Error('步骤文件应为数组');
-  let last;
-  for (const { action, target, ...params } of steps) {
-    if (target) {
-      const found = last?.items?.filter(i => i.name === target && i.ref);
-      if (found?.length !== 1) throw Error('按名称未找到唯一控件 ' + target);
-      params.ref = found[0].ref;
-    }
-    if (!params.tab && commands[action]?.includes?.('tab')) params.tab = last?.tab;
-    validate(action, params);
-    last = await cabinet.execute(action, params);
-    console.log(JSON.stringify(last));
+async function parallel(path) {
+  const tasks = JSON.parse(readFileSync(path,'utf8'));
+  if (!Array.isArray(tasks) || !tasks.length || new Set(tasks.map(t=>t.space)).size !== tasks.length) {
+    throw Error('每项任务需要不同的独立空间');
+  }
+  const results = await Promise.allSettled(tasks.map(async task=>{
+    const cabinet = await Cabinet.open(task.space);
+    try { return await steps(cabinet,task.steps); }
+    finally { await cabinet.close(); }
+  }));
+  for (const [i,result] of results.entries()) {
+    if (result.status === 'rejected') process.exitCode = 1;
+    console.log(JSON.stringify({space:tasks[i].space, result:result.value, error:result.reason?.message}));
   }
 }
 
@@ -73,7 +57,7 @@ async function serve(cabinet) {
       try { validate(name, args); }
       catch (e) { send(id, { error: { code: -32602, message: e.message } }); continue; }
       try {
-        const state = await cabinet.execute(name, args);
+        const state = name === 'run_steps' ? await steps(cabinet,args.steps) : await cabinet.execute(name, args);
         const item = state.image ? { type: 'image', mimeType: 'image/png', data: state.image }
           : { type: 'text', text: JSON.stringify(state) };
         send(id, { result: { content: [item] } });
@@ -97,13 +81,15 @@ async function main() {
       try { await prompt.question('在新窗口手动登录，完成后回到此处按回车关闭窗口。'); }
       finally { prompt.close(); }
     });
-  } else if (mode === 'run' || mode === 'mcp') {
-    const cabinet = await Cabinet.open(name);
+  } else if (mode === 'parallel') {
+    await parallel(name);
+  } else if (['run','watch','mcp'].includes(mode)) {
+    const cabinet = await Cabinet.open(name, mode === 'watch');
     try {
-      if (mode === 'run') await run(cabinet, args[0]);
+      if (mode !== 'mcp') await run(cabinet, args[0], mode === 'watch');
       else await serve(cabinet);
     } finally { await cabinet.close(); }
-  } else throw Error('用法  node cabinet.mjs new <空间> <站点...> | login <空间> <地址> | run <空间> <步骤.json> | mcp <空间>');
+  } else throw Error('用法  node cabinet.mjs new <空间> <站点...> | login <空间> <地址> | run/watch <空间> <步骤.json> | parallel <多空间.json> | mcp <空间>');
 }
 
 if (import.meta.main) main().catch(error => { console.error(error.message); process.exitCode = 1; });

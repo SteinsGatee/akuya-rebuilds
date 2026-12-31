@@ -1,0 +1,18 @@
+[
+  {
+    "space":"east",
+    "steps":[
+      {"action":"open","url":"http://127.0.0.1:4319/"},
+      {"action":"fill","target":"收货城市","text":"南京"},
+      {"action":"click","target":"记住偏好"}
+    ]
+  },
+  {
+    "space":"west",
+    "steps":[
+      {"action":"open","url":"http://127.0.0.1:4319/"},
+      {"action":"fill","target":"收货城市","text":"成都"},
+      {"action":"click","target":"记住偏好"}
+    ]
+  }
+]

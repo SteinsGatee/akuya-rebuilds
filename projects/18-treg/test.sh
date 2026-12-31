@@ -1,3 +1,3 @@
 #!/bin/sh
 set -eu
-python3 -m unittest -v test_gateway
+python3 -m unittest -v test_gateway test_protocols

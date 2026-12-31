@@ -1,0 +1,5 @@
+{
+  "name":"learn-reference",
+  "description":"给编辑器接入 Microsoft Learn 公开技术文档检索服务。",
+  "version":"1.0.0"
+}

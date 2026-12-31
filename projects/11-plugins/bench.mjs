@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { pack, unpack, stagePlugin, review } from './release.mjs';
 import { checkPlugin, checkMarket } from './check.mjs';
 
 function create(path, description) {
@@ -20,13 +21,17 @@ function create(path, description) {
 }
 
 const args = process.argv.slice(2);
-const [command, path, description] = args.filter(x => x !== '--json');
+const [command, path, description, destination] = args.filter(x => x !== '--json');
 let result;
 try {
   if (command === 'init' && path) result = create(path, description);
   else if (command === 'check') result = checkPlugin(path ?? '.');
   else if (command === 'market') result = checkMarket(path ?? '.');
-  else throw Error('用法  node bench.mjs init <新路径> <描述> | check <插件目录> | market <市场目录> [--json]');
+  else if (command === 'pack' && description) result = pack(path,description);
+  else if (command === 'unpack' && description) result = unpack(path,description);
+  else if (command === 'stage' && destination) result = stagePlugin(path,description,destination);
+  else if (command === 'review' && description) result = review(path,description);
+  else throw Error('用法  node bench.mjs init <新路径> <描述> | check <插件目录> | market <市场目录> | pack <目录> <压缩包> | unpack <压缩包> <目录> | stage <市场> <插件> <新目录> | review <原市场> <新市场> [--json]');
   if (result.errors.length) process.exitCode = 1;
 } catch (error) {
   result = { errors: [{ file: path ?? '.', message: error.message }] };
@@ -39,5 +44,8 @@ else {
     for (const item of p.components ?? []) console.log(' ', item.kind, item.id, '→', item.file);
   }
   for (const { file, message } of result.errors) console.error(file + ' · ' + message);
-  if (!result.errors.length) console.log('检查通过');
+  if (result.archive) console.log(result.archive, result.files, '个文件', result.bytes, '字节');
+  if (result.directory) console.log(result.directory);
+  if (result.review) console.log(result.review === 'eligible' ? '符合本地纯远程规则，仍需平台审核' : '需要人工检查');
+  else if (!result.errors.length) console.log('检查通过');
 }

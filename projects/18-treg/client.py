@@ -20,6 +20,8 @@ if __name__ == "__main__":
     cli.add_argument("--port", type=int, default=4180)
     modes = cli.add_subparsers(dest="mode", required=True)
     modes.add_parser("list").add_argument("query", default="", nargs="?")
+    modes.add_parser("calls")
+    modes.add_parser("show").add_argument("name")
     modes.add_parser("usage")
     call = modes.add_parser("call")
     call.add_argument("name")
@@ -29,6 +31,10 @@ if __name__ == "__main__":
         token = os.environ["DESK_TOKEN"]
         if args.mode == "list":
             result = request(args.port, token, "/v1/tools?" + urlencode({"q":args.query}))
+        elif args.mode == "show":
+            result = request(args.port,token,"/v1/tools/"+quote(args.name,safe=""))
+        elif args.mode == "calls":
+            result = request(args.port,token,"/v1/calls")
         elif args.mode == "call":
             result = request(args.port, token, "/v1/call/" + quote(args.name, safe=""), json.loads(args.arguments))
         else:

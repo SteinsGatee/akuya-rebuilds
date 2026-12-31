@@ -3,6 +3,9 @@
 #define _POSIX_C_SOURCE 200809L
 #include "darwin.h"
 #include <fcntl.h>
+#include <poll.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -110,11 +113,90 @@ static dw_word receive(dw_word port, dw_word limit)
     fprintf(stderr, "line %d: %s\n", __LINE__, #condition); return 1; \
 } } while (0)
 
+static int storage_test(void)
+{
+    dw_word file, copy;
+    dw_long address, next;
+    memcpy(frame.mem + 8, "note.txt", 9);
+    memcpy(frame.mem + 24, "draft.txt", 10);
+    memcpy(frame.mem + 56, "paper", 5);
+    CHECK(call(5, 8, 0, 0, 0, 0) == 2 && frame.carry);
+    file = call(5, 8, 0x202, 0, 0, 0);
+    CHECK(file == 3 && !frame.carry);
+    CHECK(call(5, 8, 0xa02, 0, 0, 0) == 17 && frame.carry);
+    CHECK(call(4, file, 56, 5, 0, 0) == 5 && !frame.carry);
+    CHECK(call(199, file, -2, 1, 0, 0) == 3 && !frame.carry);
+    copy = call(41, file, 0, 0, 0, 0);
+    CHECK(copy == 4);
+    CHECK(call(3, copy, 80, 5, 0, 0) == 2 && !memcmp(frame.mem+80,"er",2));
+    CHECK(call(199, file, 0, 1, 0, 0) == 5);
+    CHECK(call(128, 8, 24, 0, 0, 0) == 0);
+    CHECK(call(33, 8, 0, 0, 0, 0) == 2 && frame.carry);
+    CHECK(call(33, 24, 0, 0, 0, 0) == 0);
+    CHECK(call(10, 24, 0, 0, 0, 0) == 0);
+    CHECK(call(201, copy, 8, 0, 0, 0) == 0);
+    CHECK(call(199, copy, 0, 0, 0, 0) == 0);
+    CHECK(call(3, file, 100, 8, 0, 0) == 8 && !memcmp(frame.mem+100,"paper\0\0",8));
+    CHECK(call(6, file, 0, 0, 0, 0) == 0);
+    CHECK(call(6, copy, 0, 0, 0, 0) == 0);
+    CHECK(call(6, file, 0, 0, 0, 0) == 9 && frame.carry);
+    CHECK(call(5, 24, 0, 0, 0, 0) == 2 && frame.carry);
+    CHECK(call(-10, DW_TASK, 8, 4096, 1, 0) == 0);
+    address = read64(8);
+    CHECK(address && frame.mapped_size >= 4096);
+    CHECK(call(-10, DW_TASK, 8, 4096, 1, 0) == 0);
+    next = read64(8);
+    CHECK(next == address + frame.mapped_size);
+    CHECK(call(-14, DW_TASK, address, 4096, 1, 1) == 0);
+    CHECK(call(-14, DW_TASK, address, 4096, 0, 3) == 2);
+    CHECK(call(-12, DW_TASK, address, 4096, 0, 0) == 0);
+    CHECK(call(-12, DW_TASK, address, 4096, 0, 0) == 1);
+    CHECK(call(-10, DW_TASK, 8, 4096, 1, 0) == 0 && read64(8) == address);
+    CHECK(call(-12, DW_TASK, address, 4096, 0, 0) == 0);
+    CHECK(call(-12, DW_TASK, next, 4096, 0, 0) == 0);
+    puts("ok  in-memory files, shared offsets, unlink, truncation, VM protections and reuse");
+    return 0;
+}
+
+static int channel_test(void)
+{
+    char bytes[32];
+    int status;
+    pid_t child;
+    struct pollfd request = {.fd=fd, .events=POLLIN};
+    char *shared = mmap(NULL, DW_MEM_SIZE, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
+    dw_word port = call(-26,0,0,0,0,0);
+    CHECK(shared != MAP_FAILED && port);
+    CHECK(poll(&request,1,0)==0);
+    child=fork();
+    CHECK(child>=0);
+    if (!child) {
+        const struct timespec delay = {0, 30000000};
+        nanosleep(&delay,NULL);
+        memcpy(shared,"guest framebuffer",18);
+        if (write(fd,"frame",5)!=5 || post(port,17,"ready",20)) _exit(2);
+        _exit(0);
+    }
+    frame.x[5]=2000;
+    CHECK(receive(port,264)==0 && read32(420)==17);
+    frame.x[5]=0;
+    CHECK(waitpid(child,&status,0)==child && WIFEXITED(status) && WEXITSTATUS(status)==0);
+    CHECK(poll(&request,1,2000)==1);
+    CHECK(read(fd,bytes,sizeof(bytes))==5 && !memcmp(bytes,"frame",5));
+    CHECK(!strcmp(shared,"guest framebuffer"));
+    CHECK(munmap(shared, DW_MEM_SIZE)==0);
+    CHECK(call(-19,DW_TASK,port,1,-1,0)==0);
+    puts("ok  cross-process mapped pages, pollable channel and timed Mach receive");
+    return 0;
+}
+
 static int selftest(void)
 {
     dw_word port, other;
     unsigned int i;
 
+    CHECK(storage_test()==0);
+    if (fd>=0) CHECK(channel_test()==0);
     CHECK(call(20, 0, 0, 0, 0, 0) == (dw_word)getpid() && !frame.carry);
     CHECK(call(39, 0, 0, 0, 0, 0) == (dw_word)getppid());
     CHECK(call(24, 0, 0, 0, 0, 0) == getuid());
@@ -145,6 +227,9 @@ static int selftest(void)
     for (i = 0; i < DW_DEPTH; i++)
         CHECK(post(port, 100 + i, "parcel", 19) == 0);
     CHECK(post(port, 110, "queue full", 19) == 0x10000004);
+    frame.mem[360] = 10;
+    CHECK(call(-40, DW_TASK, port, 2, 296, 360) == 0);
+    CHECK(read32(308) == DW_DEPTH && read32(312) == DW_DEPTH && read32(320) == 1);
     CHECK(receive(port, 24) == 0x10004004 && read32(404) == 32);
     for (i = 0; i < DW_DEPTH; i++) {
         CHECK(receive(port, 264) == 0);

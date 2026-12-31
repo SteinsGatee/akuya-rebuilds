@@ -20,6 +20,8 @@ plan = load("brief", "plan")
 stitch = load("roundtrip", "stitch")
 audit = load("review", "audit")
 variants = load("variants", "compare")
+site = load("site", "site")
+system = load("system","system")
 
 
 class MockMCP(BaseHTTPRequestHandler):
@@ -139,6 +141,49 @@ class TestWorkshop(unittest.TestCase):
         broken = audit.inspect('<h1>Header</h1><button id="a"></button><img id="a">')
         self.assertEqual(variants.compare(first, broken)["actionsRemoved"], ["开启提醒"])
         self.assertEqual(len(broken["issues"]), 4)
+
+    def test_multi_screen_graph_and_theme_conflicts(self):
+        manifest = json.loads(Path("examples/site.json").read_text())
+        doc, plan = site.contract(manifest)
+        self.assertIn("开启提醒 → 核对提醒",doc)
+        self.assertEqual(len(plan),2)
+        manifest["pages"][1]["canvasNodeId"] = "node-2"
+        self.assertEqual(site.contract(manifest)[1][1]["arguments"]["canvasNodeIds"],["node-2"])
+        theme = system.scan(Path("examples"))
+        self.assertEqual(len(theme["conflicts"]["--route"]),2)
+        self.assertNotIn("--route",theme["variables"])
+        self.assertIn("first.html",system.render(theme))
+        manifest["pages"][0]["links"] = {}
+        with self.assertRaisesRegex(ValueError,"入口无法到达"):
+            site.contract(manifest)
+
+    def test_upload_plan_reads_only_assets_named_in_graph_and_checkpoints_each_response(self):
+        manifest = json.loads(Path("examples/site.json").read_text())
+        theme = self.out.parent/"DESIGN.md"
+        theme.write_text(system.render(system.scan(Path("examples"))))
+        upload = site.upload(manifest,Path("examples"),theme)
+        self.assertEqual([step["name"] for step in upload],["file_save","canvas_add"]*3+["canvas_list","file_get"])
+        self.assertIn("东门站",upload[2]["arguments"]["files"][0]["content"])
+        self.assertEqual(upload[3]["arguments"]["sourceType"],"SCREEN")
+        with self.assertRaisesRegex(ValueError,"替换"):
+            stitch.batch(None,upload,self.out)
+        manifest["project"]="real-looking-test-id"
+        upload=site.upload(manifest,Path("examples"),theme)
+        class Local:
+            def call(self,payload):
+                return {"name":payload["name"]}
+        results=stitch.batch(Local(),upload,self.out)
+        self.assertEqual(len(results),8)
+        self.assertEqual(json.loads((self.out/results[-1]).read_text())["name"],"file_get")
+        class Stopped:
+            def call(self,payload):
+                if payload["name"]=="canvas_add":
+                    raise ValueError("interrupted")
+                return {"saved":True}
+        second=self.out.parent/"stopped"
+        with self.assertRaisesRegex(ValueError,"interrupted"):
+            stitch.batch(Stopped(),upload,second)
+        self.assertEqual(len(list(second.iterdir())),1)
 
     def test_missing_key(self):
         with self.assertRaises(ValueError):

@@ -26,7 +26,7 @@ jobs:
         run: xvfb-run -a python3 -m unittest -v test_studio
       - name: Browser and plugin projects
         run: |
-          for project in 02-unslop 04-portwatch-vi 06-crossdesk 09-opengame 11-plugins 13-pixelfx 15-ego-lite 20-claude-animated-shorts; do
+          for project in 02-unslop 04-portwatch-vi 06-crossdesk 08-stitch-skills 09-opengame 11-plugins 13-pixelfx 15-ego-lite 20-claude-animated-shorts; do
             echo "::group::$project"
             (cd "projects/$project" && npm ci && sh test.sh)
             echo "::endgroup::"
@@ -41,7 +41,7 @@ jobs:
         run: python verify_x11.py
   system:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false}
@@ -50,8 +50,8 @@ jobs:
       - name: Install assembler, emulator and kernel headers
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends nasm qemu-system-x86 seabios linux-headers-generic
-          python -m pip install -r projects/07-llm-asm/requirements.txt
+          sudo apt-get install -y --no-install-recommends nasm qemu-system-x86 seabios linux-headers-generic busybox-static
+          python -m pip install -r projects/07-llm-asm/requirements.txt nvidia-cuda-nvcc-cu12
       - name: 07 · x86-64 ELF and BIOS boot
         working-directory: projects/07-llm-asm
         run: sh test.sh
@@ -61,6 +61,12 @@ jobs:
           test -f "$KDIR/Makefile"
           (cd projects/10-nvdriver && sh test.sh)
           (cd projects/16-xnulinux && sh test.sh)
+          echo "RELEASE=${KDIR##*/linux-headers-}" >> "$GITHUB_ENV"
+      - name: 10 + 16 · Boot Linux in QEMU and exercise the three device modules
+        run: |
+          (cd "$RUNNER_TEMP" && apt-get download "linux-image-unsigned-$RELEASE")
+          dpkg-deb -x "$RUNNER_TEMP"/linux-image-unsigned-"$RELEASE"_*.deb "$RUNNER_TEMP/kernel"
+          python3 projects/16-xnulinux/verify_vm.py "$RUNNER_TEMP/kernel/boot/vmlinuz-$RELEASE"
   tools:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -79,8 +85,6 @@ jobs:
         run: cd projects/03-rust-anything && sh test.sh
       - name: 05 · Solid modelling, export and MCP
         run: cd projects/05-forma && sh test.sh
-      - name: 08 · Stitch tool protocol
-        run: cd projects/08-stitch-skills && sh test.sh
       - name: 14 · Encrypted transfer between separate processes
         run: cd projects/14-tailcat && sh test.sh
       - name: 18 · Tool gateway
